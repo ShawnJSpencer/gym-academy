@@ -128,8 +128,8 @@ const LEVELS=[
  {id:'mini',name:'Mini Flippers',em:'🐣',min:3,max:4,entry:1,set:'mini',desc:'Toddler & preschool tumbling',col:'#ff9ccc'},
  {id:'kinder',name:'Kinder Kartwheelers',em:'🌈',min:5,max:6,entry:1,set:'kinder',desc:'Kindergarten class',col:'#ffc94d'},
  {id:'sparkle',name:'Sparkle Starters',em:'✨',min:7,max:10,entry:1,set:'sparkle',desc:'Beginner class',col:'#5fd6a6'},
- {id:'stars',name:'Shooting Stars',em:'🌠',min:11,max:16,entry:1,set:'sparkle',desc:'Beginner class for big kids',col:'#4cc3e8'},
- {id:'rockets',name:'Rising Rockets',em:'🚀',min:7,max:16,set:'rockets',meet:1,desc:'Intermediate class · competes each season',col:'#6f9bff'},
+ {id:'stars',name:'Shooting Stars',em:'🌠',min:11,max:16,jmax:12,entry:1,set:'sparkle',desc:'Beginner class for big kids · can stay until 16',col:'#4cc3e8'},
+ {id:'rockets',name:'Rising Rockets',em:'🚀',min:7,max:16,jmin:13,entry:1,set:'rockets',meet:1,desc:'Intermediate class · competes each season · new girls 13+ start here',col:'#6f9bff'},
  {id:'amethyst',name:'Team Amethyst',em:'💜',min:3,max:16,team:1,set:'amethyst',desc:'Competition team · Level 1',col:'#a874ff'},
  {id:'sapphire',name:'Team Sapphire',em:'💙',min:3,max:16,team:1,set:'sapphire',desc:'Competition team · Level 2',col:'#3f6bff'},
  {id:'ruby',name:'Team Ruby',em:'❤️',min:3,max:16,team:1,set:'ruby',desc:'Competition team · Level 3',col:'#ff3d5e'},
@@ -702,12 +702,12 @@ function rHome(){
 }
 function lvlCard(l){const gs=S.girls.filter(g=>g.lvl===l.id);const rd=gs.filter(g=>{const r=readyInfo(g);return r&&r.ok}).length;
  return`<button class="lvl" onclick="go('cls',{lvl:'${l.id}'})"><div class="stripe" style="background:${l.col}"></div><span class="cnt">${gs.length} 👧</span><div class="em">${l.em}</div><h3>${l.name}</h3>
- <div class="ages">${l.team?'All ages':'Ages '+l.min+(l.max>=16?'+':'–'+l.max)} · ${l.desc}</div>${rd?`<span class="tag">⬆️ ${rd} ready to move up</span>`:''}
+ <div class="ages">${l.team?'All ages':l.id==='rockets'?'Ages 7+':'Ages '+l.min+'–'+jmax(l)} · ${l.desc}</div>${rd?`<span class="tag">⬆️ ${rd} ready to move up</span>`:''}
  ${coachesOf(l.id).length?`<span class="tag" style="background:#efe4ff;color:var(--purple)">🧢 ${coachesOf(l.id).map(c=>'Coach '+c.first).join(' & ')}</span>`:''}<div class="faces">${gs.slice(0,9).map(face).join('')}</div></button>`}
 
 function rClass(){
  const l=LV[CUR.lvl],gs=S.girls.filter(g=>g.lvl===l.id),set=SETS[l.set];
- $app.innerHTML=`<div class="top"><button class="btn ghost small" onclick="go('home')">← Gym</button><div class="title"><h1>${l.em} ${l.name}</h1><div class="sub">${l.team?'All ages':'Ages '+l.min+(l.max>=16?'+':'–'+l.max)} · ${l.desc} · ${gs.length} gymnasts</div></div></div>
+ $app.innerHTML=`<div class="top"><button class="btn ghost small" onclick="go('home')">← Gym</button><div class="title"><h1>${l.em} ${l.name}</h1><div class="sub">${l.team?'All ages':l.id==='rockets'?'Ages 7+':'Ages '+l.min+'–'+jmax(l)} · ${l.desc} · ${gs.length} gymnasts</div></div></div>
  ${coachBar(l)}
  ${l.team||l.meet?teamBar(l,gs):''}
  ${gs.length?`<div class="roster">${gs.map(gCard).join('')}</div>`:`<div class="ask"><div class="q">No gymnasts in this ${l.team?'team':'class'} yet.</div><div class="hint">${l.entry?'Place new gymnasts here when they sign up.':'Gymnasts join by moving up from the level before.'}</div></div>`}
@@ -758,15 +758,18 @@ function showNew(){
  <div class="facts"><b>Hair</b><span>${g.hair}</span><b>Style</b><span>${g.style}</span><b>Eyes</b><span>${g.eye}</span><b>Leotard</b><span>${g.leo}</span></div></div></div>
  <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream}</span></div>
  <div class="sect" style="margin-bottom:0">Which class should ${g.first} join?</div><div id="pmsg" class="msg"></div>
- <div class="place">${LEVELS.filter(l=>l.entry).map(l=>`<button id="pl_${l.id}" onclick="place('${l.id}')"><span style="font-size:24px">${l.em}</span>${l.name}<span class="a">Ages ${l.min}–${l.max}</span></button>`).join('')}
+ <div class="place">${LEVELS.filter(l=>l.entry).map(l=>`<button id="pl_${l.id}" onclick="place('${l.id}')"><span style="font-size:24px">${l.em}</span>${l.name}<span class="a">${l.id==='rockets'?'New girls 13–16':'Ages '+jmin(l)+'–'+jmax(l)}</span></button>`).join('')}
  ${LEVELS.filter(l=>!l.entry).map(l=>`<button class="lock" onclick="place('${l.id}')"><span style="font-size:24px">${l.em}</span>${l.name}<span class="a">🔒 Earned</span></button>`).join('')}</div>`);
 }
+const jmin=l=>l.jmin||l.min,jmax=l=>l.jmax||l.max;
 function place(id){
  const g=S.queue[0],l=LV[id],msg=document.getElementById('pmsg');
  const bad=t=>{msg.className='msg no';msg.textContent=t;const b=document.getElementById('pl_'+id)||$mb;b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')};
  if(!l.entry)return bad(`${l.name} is for gymnasts who move up — new girls start in a class first.`);
- if(g.age<l.min)return bad(`${g.first} is only ${g.age} — ${l.name} is for ages ${l.min}–${l.max}.`);
- if(g.age>l.max)return bad(`${g.first} is ${g.age} — that's too old for ${l.name} (ages ${l.min}–${l.max}).`);
+ if(id==='rockets'&&g.age<13)return bad(`${g.first} is ${g.age} — girls under 13 start in a beginner class and move up to ${l.name}.`);
+ if(id!=='rockets'&&g.age>=13)return bad(`${g.first} is ${g.age} — beginner classes are for new girls under 13. She starts in 🚀 Rising Rockets.`);
+ if(g.age<jmin(l))return bad(`${g.first} is only ${g.age} — ${l.name} is for ages ${jmin(l)}–${jmax(l)}.`);
+ if(g.age>jmax(l))return bad(`${g.first} is ${g.age} — that's too old for ${l.name} (ages ${jmin(l)}–${jmax(l)}).`);
  g.lvl=id;S.girls.push(S.queue.shift());S.pts+=5;save();
  toast(`${l.em} ${g.first} joined ${l.name}!`,1600);closeM();
  if(S.queue.length)setTimeout(showNew,250);else{QTOTAL=0;if(SCREEN==='home'||SCREEN==='cls'||SCREEN==='roster')render()}
@@ -1262,7 +1265,7 @@ syncHook=()=>Sync.soon();
  Sync.paint();Sync.run();
 })();
 
-const APP_VERSION='1798230531';
+const APP_VERSION='1798231039';
 /* ===== Auto-update: load the newest version even if the phone saved an old copy ===== */
 (function(){
  async function check(){
