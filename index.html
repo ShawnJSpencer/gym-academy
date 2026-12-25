@@ -693,12 +693,12 @@ function rHome(){
  $app.innerHTML=`<div class="top"><div class="title"><h1>Spencer Gymnastics Academy</h1><div class="sub">Coach ${COACH} · ${title()} · Season ${S.season}</div></div>
  <button class="btn ghost small" onclick="go('roster')">👧 All Gymnasts</button><button class="btn ghost small" onclick="go('staff')">🧢 Coaches</button><button class="btn ghost small" onclick="go('hof')">🏆 Hall of Fame</button><button class="btn ghost small" onclick="go('who')">🔄 Switch Coach</button></div>
  <div class="stats"><span class="chip">⭐ ${S.pts} pts</span><button class="chip" onclick="toggleFav()" style="border:2px solid ${favOn()?'#ffd84d':'transparent'}">💖 Favorite-event boost: ${favOn()?'ON':'OFF'}</button><span class="chip">👧 ${S.girls.length} gymnasts</span><span class="chip">🏅 ${S.st.mast} skills mastered</span>
- <span class="chip">🆕 New gymnasts in <span id="tArr">${mmss(S.nextArr-S.play)}</span></span><span class="chip">🎂 Next season in <span id="tSea">${mmss(S.nextSea-S.play)}</span></span></div>
+ <span class="chip">🆕 New gymnasts in <span id="tArr">${mmss(S.nextArr-S.play)}</span></span><button class="chip" id="tSea" onclick="seasonModal()">${seasonChip()}</button></div>
  ${pend?`<div class="banner">🛎️ ${pend} new gymnast${pend>1?'s are':' is'} waiting at the front desk! <button class="btn small pink" onclick="checkQueue()">Meet them</button></div>`:''}
  ${(()=>{const t=LEVELS.filter(l=>(l.team||l.meet)&&meetReady(l.id));return t.length?`<div class="banner">🏆 Meet season! ${t.map(l=>l.em+' '+l.name).join(', ')} can compete in the ${MEETS[(S.season-1)%MEETS.length]}.<button class="btn small pink" onclick="go('cls',{lvl:'${t[0].id}'})">Go</button></div>`:''})()}
  <div class="sect">Classes</div><div class="grid">${LEVELS.filter(l=>!l.team).map(lvlCard).join('')}</div>
  <div class="sect">💎 Competition Teams — earned by moving up</div><div class="grid">${LEVELS.filter(l=>l.team).map(lvlCard).join('')}</div>
- <div class="hint">Gymnasts move up after mastering ${PROMOTE_NEED} of their level's skills. A few new girls sign up every 20 minutes of coaching, and every 30 minutes a new season starts and everyone has a birthday.</div>`;
+ <div class="hint">Gymnasts move up after mastering ${PROMOTE_NEED} of their level's skills. A few new girls sign up every 20 minutes of coaching. A new season starts (and everyone has a birthday) once every gymnast has had a lesson on all 4 events and every team has done its meet. Tap the 🎂 Season button to see what's left.</div>`;
 }
 function lvlCard(l){const gs=S.girls.filter(g=>g.lvl===l.id);const rd=gs.filter(g=>{const r=readyInfo(g);return r&&r.ok}).length;
  return`<button class="lvl" onclick="go('cls',{lvl:'${l.id}'})"><div class="stripe" style="background:${l.col}"></div><span class="cnt">${gs.length} 👧</span><div class="em">${l.em}</div><h3>${l.name}</h3>
@@ -717,7 +717,7 @@ function rClass(){
 }
 function teamBar(l,gs){const done=S.meetDone[l.id]===S.season;
  return`<div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="btn" onclick="go('routine',{lvl:'${l.id}',ev:'vault'})">📝 Routines</button>
- ${done?`<span class="chip">✅ Competed this season · next meet in ${mmss(S.nextSea-S.play)}</span>`:`<button class="btn pink" ${gs.length?'':'disabled'} onclick="startMeet('${l.id}')">🏆 Season ${S.season} meet: ${MEETS[(S.season-1)%MEETS.length]}</button>`}</div>`}
+ ${done?`<span class="chip">✅ Competed this season · next meet next season</span>`:`<button class="btn pink" ${gs.length?'':'disabled'} onclick="startMeet('${l.id}')">🏆 Season ${S.season} meet: ${MEETS[(S.season-1)%MEETS.length]}</button>`}</div>`}
 function routineExtras(l,gs){const R=routineOf(l.id),own=new Set(SETS[l.set].map(s=>s.id));const ids=[...new Set(RT_EVENTS.flatMap(e=>R[e]))].filter(id=>!own.has(id));if(!ids.length)return'';
  return`<div class="sect">Other skills in your routines</div><div class="events">${EVENTS.map(e=>{const ss=ids.filter(id=>SK[id].ev===e.id);if(!ss.length)return'';return`<div class="ev"><h3>${e.e} ${e.n}</h3>${ss.map(id=>{const s=SK[id],m=gs.filter(g=>g.sk[id]&&g.sk[id].done).length;
   return`<div class="sk"><div class="n">${s.n}<div class="m">${SETNAME[s.set]} · ${m}/${gs.length} mastered</div></div><button class="btn small pink" ${gs.length?'':'disabled'} onclick="pickGirls('${l.id}','${id}')">Coach</button></div>`}).join('')}</div>`}).join('')}</div>`}
@@ -796,7 +796,8 @@ function turn(){
  const g=G(PR.ids[PR.i]);if(!g){PR.i++;return turn()}
  const sk=SK[PR.skid],p=prog(g,sk.id),ask=document.getElementById('ask');
  whoBar();
- if(sk.pre&&!(g.sk[sk.pre]&&g.sk[sk.pre].done)){PR.fault=null;lbl(`${g.first} · not ready yet`);const fg=document.getElementById('fig');if(fg)fg.innerHTML=stillPose(sk,g);
+ const locked=sk.pre&&!(g.sk[sk.pre]&&g.sk[sk.pre].done);if(!locked){markLesson(g,sk.ev);save()}
+ if(locked){PR.fault=null;lbl(`${g.first} · not ready yet`);const fg=document.getElementById('fig');if(fg)fg.innerHTML=stillPose(sk,g);
   ask.innerHTML=`<div class="msg no">🔒 ${g.first} needs to master the ${SK[sk.pre].n} before she can learn the ${sk.n}.</div><div class="row"><button class="btn" onclick="nextG()">Next gymnast →</button></div>`;return}
  if(p.done&&Math.random()<perfChance(g,sk.id)){PR.fault=null;lbl(`${g.first} · mastered`);ask.innerHTML=`<div class="q">Watch ${g.first}! 👀</div>`;
   play(buildAnim(sk,g,null),g,()=>{addRep(p,favX(g,sk.id));save();whoBar();ask.innerHTML=`<div class="msg ok">✨ Perfect! Practice makes ${g.first} even more consistent.</div><div class="row"><button class="btn" onclick="nextG()">Next gymnast →</button></div>`});return}
@@ -1008,7 +1009,7 @@ function coachStatus(h){const L=coachLesson(h);const gs=S.girls.filter(g=>g.lvl=
  return`Teaching the ${L.s.n} · ${gs.filter(g=>g.sk[L.s.id]&&g.sk[L.s.id].done).length}/${gs.length} mastered`}
 function coachTick(){let changed=false;
  for(const h of coaches()){h.t=(h.t||0)+1;if(h.t<LESSON)continue;h.t=0;const L=coachLesson(h);if(!L)continue;const got=[];
-  for(const g of L.who){const p=prog(g,L.s.id);if(addRep(p,(p.done?1:Math.ceil(p.need/COACH_LESSONS))*favX(g,L.s.id)))got.push(g.first)}
+  for(const g of L.who){markLesson(g,L.s.ev);const p=prog(g,L.s.id);if(addRep(p,(p.done?1:Math.ceil(p.need/COACH_LESSONS))*favX(g,L.s.id)))got.push(g.first)}
   changed=true;if(got.length&&SCREEN!=='meet')toast(`🧢 Coach ${h.first}: ${got.join(', ')} mastered the ${L.s.n}! 🏅`);
   if(SCREEN==='cls'&&CUR.lvl===h.coach&&!$m.classList.contains('on'))render();}
  if(changed)save();
@@ -1091,6 +1092,25 @@ function soloModal(id){const g=G(id),l=LV[g.lvl],set=SETS[l.set].slice();
   return`<div class="sk"><div class="n">${s.n}<div class="m">${lock?'🔒 needs '+SK[s.pre].n+' first':p&&p.done?'🏅 Mastered · ✨ '+polish(g,s.id)+'%':p?Math.round(p.p/p.need*100)+'% learned':'Not started'}</div></div><button class="btn small pink" ${lock?'disabled':''} onclick="closeM();startPractice('${l.id}','${s.id}',[${g.id}])">Coach</button></div>`}).join('')}).join('')}
  <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="girlModal(${g.id})">← Back</button></div>`)}
 
+/* ---- season goals: a lesson on every event for every girl, and every meet done ---- */
+function markLesson(g,ev){if(!g.les||g.les.s!==S.season)g.les={s:S.season,e:{}};g.les.e[ev]=1}
+const hadLesson=(g,ev)=>!!(g.les&&g.les.s===S.season&&g.les.e[ev]);
+const meetGroups=()=>LEVELS.filter(l=>(l.team||l.meet)&&S.girls.some(g=>g.lvl===l.id));
+function seasonGoals(){const need=[];let done=0,tot=0;
+ for(const g of S.girls){const miss=RT_EVENTS.filter(e=>!hadLesson(g,e));tot+=4;done+=4-miss.length;if(miss.length)need.push({g,miss})}
+ const meets=meetGroups(),left=meets.filter(l=>S.meetDone[l.id]!==S.season);
+ return{done,tot,need,meets,left,ok:S.girls.length>0&&!need.length&&!left.length}}
+function seasonChip(){const q=seasonGoals();return`🎂 Season ${S.season}: ${q.done}/${q.tot} lessons · ${q.meets.length-q.left.length}/${q.meets.length} meets`}
+function seasonModal(){const q=seasonGoals();
+ openM(`<h2 style="font-weight:900">🎂 Finishing Season ${S.season}</h2><div class="hint" style="text-align:left;margin:4px 0 10px">The season ends when every gymnast has had a lesson on all 4 events (from you or an assistant coach), and every team that competes has done its meet. Then everyone has a birthday.</div>
+ <div class="sect" style="margin-top:6px">🏆 Meets (${q.meets.length-q.left.length}/${q.meets.length})</div>
+ ${q.meets.length?q.meets.map(l=>`<div class="mrow">${l.em} <b>${l.name}</b><span class="r">${S.meetDone[l.id]===S.season?'✅ Done':`<button class="btn small pink" onclick="closeM();go('cls',{lvl:'${l.id}'})">Go</button>`}</span></div>`).join(''):'<div class="hint" style="text-align:left">No teams have gymnasts yet.</div>'}
+ <div class="sect">🤸 Lessons still needed (${q.done}/${q.tot})</div>
+ ${q.need.length?q.need.slice(0,60).map(({g,miss})=>`<div class="mrow">${face(g)}<b>${g.first}</b> <span style="font-size:12px;opacity:.6">${LV[g.lvl].em} ${LV[g.lvl].name}</span><span class="r" style="font-size:15px">${miss.map(e=>EV(e).e).join(' ')}</span></div>`).join('')+(q.need.length>60?`<div class="hint">…and ${q.need.length-60} more</div>`:''):'<div class="msg ok">Every gymnast has had all her lessons! ✅</div>'}
+ <div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeM()">Close</button></div>`)}
+function trySeasonEnd(){if(SCREEN==='practice'||SCREEN==='meet'||$m.classList.contains('on'))return;if(!seasonGoals().ok)return;
+ newSeason();render();checkQueue()}
+
 /* ---- time: arrivals & seasons ---- */
 function newSeason(){
  S.season++;const grads=[],moved=[];
@@ -1105,9 +1125,9 @@ setInterval(()=>{
  if(!S||!COACH||document.visibilityState!=='visible')return;S.play++;
  if(S.play>=S.nextArr){S.nextArr+=1200;const arr=newArrivals(),n=arr.length;S.queue.push(...arr);save();toast(`🛎️ ${n} new gymnasts just signed up!`);
   if(SCREEN!=='practice')checkQueue();else if(SCREEN==='practice'&&PR&&PR.i>=PR.ids.length)checkQueue();}
- if(S.play>=S.nextSea){S.nextSea+=1800;newSeason();if(SCREEN!=='practice'&&SCREEN!=='meet'){render();checkQueue()}}
+ trySeasonEnd();
  coachTick();
- const a=document.getElementById('tArr'),b=document.getElementById('tSea');if(a)a.textContent=mmss(S.nextArr-S.play);if(b)b.textContent=mmss(S.nextSea-S.play);
+ const a=document.getElementById('tArr'),b=document.getElementById('tSea');if(a)a.textContent=mmss(S.nextArr-S.play);if(b)b.textContent=seasonChip();
  if(S.play%10===0)saveLocal();
 },1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveLocal()});
@@ -1242,7 +1262,7 @@ syncHook=()=>Sync.soon();
  Sync.paint();Sync.run();
 })();
 
-const APP_VERSION='1798230341';
+const APP_VERSION='1798230531';
 /* ===== Auto-update: load the newest version even if the phone saved an old copy ===== */
 (function(){
  async function check(){
