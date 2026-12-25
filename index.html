@@ -652,8 +652,13 @@ function stillPose(sk,girl){const A=buildAnim(sk,girl,null);const W=solve(sample
 const MAXTRY=10;
 const reps=p=>p?(p.r!=null?p.r:p.p):0;
 const extra=p=>p&&p.done?Math.max(0,reps(p)-p.need):0;
-function perfChance(g,id){const p=g.sk[id];if(!p)return 0;if(!p.done)return 0.15*p.p/p.need;return 0.55+0.4*(1-Math.exp(-extra(p)/8))}
-const polish=(g,id)=>{const p=g.sk[id];return p&&p.done?Math.round((perfChance(g,id)-0.55)/0.4*100):0};
+const PERFECT_REPS=10; // practices after mastering until a skill is always perfect
+function perfChance(g,id){const p=g.sk[id];if(!p)return 0;if(!p.done)return 0.15*p.p/p.need;return 0.55+0.45*Math.min(1,extra(p)/PERFECT_REPS)}
+const polish=(g,id)=>{const p=g.sk[id];return p&&p.done?Math.round(Math.min(1,extra(p)/PERFECT_REPS)*100):0};
+const favOn=()=>S.favBoost!==false;
+const isFav=(g,id)=>SK[id]&&EV(SK[id].ev).n===g.fav;
+const favX=(g,id)=>favOn()&&isFav(g,id)?2:1;
+function toggleFav(){S.favBoost=!favOn();save();toast(favOn()?'⭐ Favorite-event boost is ON: girls learn and polish skills on their favorite event twice as fast.':'Favorite-event boost is OFF.');render()}
 function addRep(p,n=1){p.r=reps(p)+n;if(!p.done){p.p=Math.min(p.need,p.p+n);if(p.p>=p.need){p.done=1;S.st.mast++;return true}}return false}
 function prog(g,id){if(!g.sk[id]){const ex=0.6+g.talent*1.8;g.sk[id]={need:Math.min(MAXTRY,3+Math.floor(Math.pow(Math.random(),ex)*(MAXTRY-2))),p:0,done:0,last:null}}return g.sk[id]}
 const mastered=(g,set)=>(SETS[set||LV[g.lvl].set]||[]).filter(s=>g.sk[s.id]&&g.sk[s.id].done).length;
@@ -687,7 +692,7 @@ function rHome(){
  const pend=S.queue.length;
  $app.innerHTML=`<div class="top"><div class="title"><h1>Spencer Gymnastics Academy</h1><div class="sub">Coach ${COACH} · ${title()} · Season ${S.season}</div></div>
  <button class="btn ghost small" onclick="go('roster')">👧 All Gymnasts</button><button class="btn ghost small" onclick="go('staff')">🧢 Coaches</button><button class="btn ghost small" onclick="go('hof')">🏆 Hall of Fame</button><button class="btn ghost small" onclick="go('who')">🔄 Switch Coach</button></div>
- <div class="stats"><span class="chip">⭐ ${S.pts} pts</span><span class="chip">👧 ${S.girls.length} gymnasts</span><span class="chip">🏅 ${S.st.mast} skills mastered</span>
+ <div class="stats"><span class="chip">⭐ ${S.pts} pts</span><button class="chip" onclick="toggleFav()" style="border:2px solid ${favOn()?'#ffd84d':'transparent'}">💖 Favorite-event boost: ${favOn()?'ON':'OFF'}</button><span class="chip">👧 ${S.girls.length} gymnasts</span><span class="chip">🏅 ${S.st.mast} skills mastered</span>
  <span class="chip">🆕 New gymnasts in <span id="tArr">${mmss(S.nextArr-S.play)}</span></span><span class="chip">🎂 Next season in <span id="tSea">${mmss(S.nextSea-S.play)}</span></span></div>
  ${pend?`<div class="banner">🛎️ ${pend} new gymnast${pend>1?'s are':' is'} waiting at the front desk! <button class="btn small pink" onclick="checkQueue()">Meet them</button></div>`:''}
  ${(()=>{const t=LEVELS.filter(l=>(l.team||l.meet)&&meetReady(l.id));return t.length?`<div class="banner">🏆 Meet season! ${t.map(l=>l.em+' '+l.name).join(', ')} can compete in the ${MEETS[(S.season-1)%MEETS.length]}.<button class="btn small pink" onclick="go('cls',{lvl:'${t[0].id}'})">Go</button></div>`:''})()}
@@ -731,9 +736,9 @@ function girlModal(id){
  const g=G(id),l=LV[g.lvl],r=readyInfo(g),set=SETS[l.set];
  openM(`<div class="newtop">${face(g)}<div><h2>${fullName(g)}</h2><div style="font-weight:800;opacity:.7">${l.em} ${l.name}</div>
  <div class="facts"><b>Age</b><span>${g.age}</span><b>Hair</b><span>${g.hair}, ${g.style}</span><b>Eyes</b><span>${g.eye}</span><b>Leotard</b><span>${g.leo}</span></div></div></div>
- <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream}</span>${g.medals?`<b>Medals</b><span>🥇 ${g.medals.gold} &nbsp;🥈 ${g.medals.silver} &nbsp;🥉 ${g.medals.bronze}</span>`:''}</div>
+ <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}${favOn()?' 💖 learns 2× faster':''}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream}</span>${g.medals?`<b>Medals</b><span>🥇 ${g.medals.gold} &nbsp;🥈 ${g.medals.silver} &nbsp;🥉 ${g.medals.bronze}</span>`:''}</div>
  <div class="sect">Skills · ${mastered(g)}/${set.length} mastered</div>
- ${set.map(s=>{const p=g.sk[s.id];const pc=p?(p.done?100:Math.round(p.p/p.need*100)):0;return`<div class="skl"><span style="width:170px">${p&&p.done?'🏅':EVENTS.find(e=>e.id===s.ev).e} ${s.n}</span><div class="bar"><i style="width:${pc}%"></i></div>${p&&p.done?`<span style="width:62px;font-size:12px">✨ ${polish(g,s.id)}%</span>`:''}</div>`}).join('')}
+ ${set.map(s=>{const p=g.sk[s.id];const pc=p?(p.done?100:Math.round(p.p/p.need*100)):0;return`<div class="skl"><span style="width:170px">${p&&p.done?'🏅':EVENTS.find(e=>e.id===s.ev).e} ${s.n}${favOn()&&isFav(g,s.id)?' 💖':''}</span><div class="bar"><i style="width:${pc}%"></i></div>${p&&p.done?`<span style="width:62px;font-size:12px">✨ ${polish(g,s.id)}%</span>`:''}</div>`}).join('')}
  ${r?(r.ok?`<div class="banner" style="margin-top:12px">⬆️ ${g.first} is ready for ${r.lv.em} ${r.lv.name}!<button class="btn small" onclick="promote(${g.id})">Move up!</button></div>`:`<div class="hint" style="margin-top:12px">${g.first} has mastered enough skills, but ${r.lv.name} is for ages ${r.lv.min}+. She'll move up after her next birthday${g.age+1<r.lv.min?'s':''}.</div>`):(nextLevel(g)?`<div class="hint" style="margin-top:12px">Master ${PROMOTE_NEED} skills to move up to ${nextLevel(g).name}.</div>`:`<div class="hint" style="margin-top:12px">💎 Top of the academy!</div>`)}
  <div class="row" style="margin-top:14px"><button class="btn pink" onclick="soloModal(${g.id})">🤸 Coach one-on-one</button><button class="btn ghost" onclick="closeM()">Close</button></div>`);
 }
@@ -782,7 +787,7 @@ function toggleSpeed(){SPEED=SPEED<1?1:0.5;const b=document.getElementById('spd'
 function whoBar(){
  const g=G(PR.ids[PR.i]),p=prog(g,PR.skid),pc=p.done?100:Math.round(p.p/p.need*100);
  document.getElementById('who').innerHTML=`${face(g)}<div><div class="nm">${g.first} <span style="font-size:14px;opacity:.6">age ${g.age}</span></div>
- <div style="font-size:13px;font-weight:800;opacity:.7">${p.done?`🏅 Mastered · ✨ Polish ${polish(g,PR.skid)}%`:'Learning '+SK[PR.skid].n}</div><div class="bar"><i style="width:${p.done?polish(g,PR.skid):pc}%;${p.done?'background:linear-gradient(90deg,#ffd84d,#ff9f1c)':''}"></i></div></div>
+ <div style="font-size:13px;font-weight:800;opacity:.7">${p.done?`🏅 Mastered · ✨ Polish ${polish(g,PR.skid)}%`:'Learning '+SK[PR.skid].n}${favOn()&&isFav(g,PR.skid)?' · 💖 Favorite event: 2× faster':''}</div><div class="bar"><i style="width:${p.done?polish(g,PR.skid):pc}%;${p.done?'background:linear-gradient(90deg,#ffd84d,#ff9f1c)':''}"></i></div></div>
  <div class="line">${PR.ids.map((id,i)=>{const gg=G(id);return face(gg).replace('<svg ',`<svg class="${i===PR.i?'cur':i<PR.i?'dn':''}" `)}).join('')}</div>`;
 }
 function lbl(t){const e=document.getElementById('slbl');if(e)e.textContent=t}
@@ -794,7 +799,7 @@ function turn(){
  if(sk.pre&&!(g.sk[sk.pre]&&g.sk[sk.pre].done)){PR.fault=null;lbl(`${g.first} · not ready yet`);const fg=document.getElementById('fig');if(fg)fg.innerHTML=stillPose(sk,g);
   ask.innerHTML=`<div class="msg no">🔒 ${g.first} needs to master the ${SK[sk.pre].n} before she can learn the ${sk.n}.</div><div class="row"><button class="btn" onclick="nextG()">Next gymnast →</button></div>`;return}
  if(p.done&&Math.random()<perfChance(g,sk.id)){PR.fault=null;lbl(`${g.first} · mastered`);ask.innerHTML=`<div class="q">Watch ${g.first}! 👀</div>`;
-  play(buildAnim(sk,g,null),g,()=>{addRep(p);save();whoBar();ask.innerHTML=`<div class="msg ok">✨ Perfect! Practice makes ${g.first} even more consistent.</div><div class="row"><button class="btn" onclick="nextG()">Next gymnast →</button></div>`});return}
+  play(buildAnim(sk,g,null),g,()=>{addRep(p,favX(g,sk.id));save();whoBar();ask.innerHTML=`<div class="msg ok">✨ Perfect! Practice makes ${g.first} even more consistent.</div><div class="row"><button class="btn" onclick="nextG()">Next gymnast →</button></div>`});return}
  let cand=sk.f.filter(x=>x!==p.last);PR.fault=pick(cand.length?cand:sk.f);
  PR.opts=shuffle([PR.fault,...shuffle(sk.f.filter(x=>x!==PR.fault)).slice(0,2)]);
  lbl(`${g.first}'s turn`);ask.innerHTML=`<div class="q">Watch ${g.first} carefully… 👀</div><div class="hint">Something will be a little off. Can you spot it?</div>`;
@@ -812,7 +817,7 @@ function guess(i){
  ask.querySelectorAll('.row').forEach(r=>r.remove());
  PR.opts.forEach((x,j)=>{const b=document.getElementById('op'+j);b.disabled=true;b.onclick=null;if(x===PR.fault)b.classList.add(o===x?'right':'wrong');else if(j===i)b.classList.add('wrong');else b.classList.add('dim')});
  if(o===PR.fault){
-  const now=addRep(p);p.last=PR.fault;S.pts+=10;S.st.ok++;PR.ok++;
+  const now=addRep(p,favX(g,sk.id));p.last=PR.fault;S.pts+=10;S.st.ok++;PR.ok++;
   if(now){S.pts+=50;PR.newM.push(g.first)}
   save();whoBar();
   ask.insertAdjacentHTML('beforeend',`<div class="msg ok" style="margin-top:12px">✅ Great eye, Coach! +10 ⭐</div><div style="text-align:center"><span class="coach">🗣️ “${FAULTS[PR.fault].fix}”</span></div><div class="hint" id="fixh">Watch ${g.first} try it again…</div>`);
@@ -1003,7 +1008,7 @@ function coachStatus(h){const L=coachLesson(h);const gs=S.girls.filter(g=>g.lvl=
  return`Teaching the ${L.s.n} · ${gs.filter(g=>g.sk[L.s.id]&&g.sk[L.s.id].done).length}/${gs.length} mastered`}
 function coachTick(){let changed=false;
  for(const h of coaches()){h.t=(h.t||0)+1;if(h.t<LESSON)continue;h.t=0;const L=coachLesson(h);if(!L)continue;const got=[];
-  for(const g of L.who){const p=prog(g,L.s.id);if(addRep(p,p.done?1:Math.ceil(p.need/COACH_LESSONS)))got.push(g.first)}
+  for(const g of L.who){const p=prog(g,L.s.id);if(addRep(p,(p.done?1:Math.ceil(p.need/COACH_LESSONS))*favX(g,L.s.id)))got.push(g.first)}
   changed=true;if(got.length&&SCREEN!=='meet')toast(`🧢 Coach ${h.first}: ${got.join(', ')} mastered the ${L.s.n}! 🏅`);
   if(SCREEN==='cls'&&CUR.lvl===h.coach&&!$m.classList.contains('on'))render();}
  if(changed)save();
@@ -1237,7 +1242,7 @@ syncHook=()=>Sync.soon();
  Sync.paint();Sync.run();
 })();
 
-const APP_VERSION='1795386606';
+const APP_VERSION='1798230341';
 /* ===== Auto-update: load the newest version even if the phone saved an old copy ===== */
 (function(){
  async function check(){
