@@ -139,7 +139,7 @@ const LEVELS=[
 ];
 const LV=Object.fromEntries(LEVELS.map(l=>[l.id,l]));
 const PROMOTE_NEED=6;
-const EVENTS=[{id:'bars',n:'Bars',e:'🤸'},{id:'beam',n:'Beam',e:'🩰'},{id:'vault',n:'Vault',e:'🚀'},{id:'floor',n:'Floor',e:'⭐'}];
+const EVENTS=[{id:'bars',n:'Bars',e:'🤸'},{id:'beam',n:'Beam',e:'🩰'},{id:'vault',n:'Vault',e:'🚀'},{id:'floor',n:'Floor',e:'🎵'}];
 
 const FAULTS={
  toes:{bad:"Didn't point her toes",good:"Pointed her toes",fix:"Point those toes like a ballerina!"},
@@ -186,7 +186,7 @@ const KEY=n=>'sga_save_v1_'+n;
 function load(n){try{const t=localStorage.getItem(KEY(n));return t?JSON.parse(t):null}catch(e){return null}}
 let syncHook=null;
 function saveLocal(){if(!COACH||!S)return;try{localStorage.setItem(KEY(COACH),JSON.stringify(S))}catch(e){}}
-function save(){if(!COACH||!S)return;S.u=Date.now();saveLocal();if(syncHook)syncHook()}
+function save(){if(!COACH||!S)return;if(typeof checkDreams==='function')checkDreams();S.u=Date.now();saveLocal();if(syncHook)syncHook()}
 function newSave(){const s={v:1,girls:[],queue:[],used:[],nid:1,play:0,nextArr:1200,nextSea:1800,pts:0,season:1,hof:[],st:{ok:0,no:0,mast:0}};S=s;for(let i=0;i<20;i++){const[a,b]=[[3,4],[5,6],[7,10],[11,12]][i%4];s.queue.push(makeGirl(a+rnd(b-a+1)))}s.queue=shuffle(s.queue);return s}
 
 function makeGirl(age){
@@ -694,7 +694,7 @@ function rHome(){
  const pend=S.queue.length;
  $app.innerHTML=`<div class="top"><div class="title"><h1>Spencer Gymnastics Academy</h1><div class="sub">Coach ${COACH} · ${title()} · Season ${S.season}</div></div>
  <button class="btn ghost small" onclick="go('roster')">👧 All Gymnasts</button><button class="btn ghost small" onclick="go('staff')">🧢 Coaches</button><button class="btn ghost small" onclick="go('hof')">🏆 Hall of Fame</button><button class="btn ghost small" onclick="go('who')">🔄 Switch Coach</button></div>
- <div class="stats"><span class="chip">⭐ ${S.pts} pts</span><button class="chip" onclick="toggleFav()" style="border:2px solid ${favOn()?'#ffd84d':'transparent'}">💖 Favorite-event boost: ${favOn()?'ON':'OFF'}</button><span class="chip">👧 ${S.girls.length} gymnasts</span><span class="chip">🏅 ${S.st.mast} skills mastered</span>
+ <div class="stats"><span class="chip">⭐ ${S.pts} pts</span><button class="chip" onclick="toggleFav()" style="border:2px solid ${favOn()?'#ffd84d':'transparent'}">💖 Favorite-event boost: ${favOn()?'ON':'OFF'}</button><span class="chip">👧 ${S.girls.length} gymnasts</span><span class="chip">${dreamCount()}</span><span class="chip">🏅 ${S.st.mast} skills mastered</span>
  <span class="chip">🆕 New gymnasts in <span id="tArr">${mmss(S.nextArr-S.play)}</span></span><button class="chip" id="tSea" onclick="seasonModal()">${seasonChip()}</button></div>
  ${pend?`<div class="banner">🛎️ ${pend} new gymnast${pend>1?'s are':' is'} waiting at the front desk! <button class="btn small pink" onclick="checkQueue()">Meet them</button></div>`:''}
  ${(()=>{const t=LEVELS.filter(l=>(l.team||l.meet)&&meetReady(l.id));return t.length?`<div class="banner">🏆 Meet season! ${t.map(l=>l.em+' '+l.name).join(', ')} can compete in the ${MEETS[(S.season-1)%MEETS.length]}.<button class="btn small pink" onclick="go('cls',{lvl:'${t[0].id}'})">Go</button></div>`:''})()}
@@ -709,7 +709,7 @@ function lvlCard(l){const gs=S.girls.filter(g=>g.lvl===l.id);const rd=gs.filter(
 
 function rClass(){
  const l=LV[CUR.lvl],gs=S.girls.filter(g=>g.lvl===l.id),set=SETS[l.set];
- $app.innerHTML=`<div class="top"><button class="btn ghost small" onclick="go('home')">← Gym</button><div class="title"><h1>${l.em} ${l.name}</h1><div class="sub">${l.team?'All ages':l.id==='rockets'?'Ages 7+':'Ages '+l.min+'–'+jmax(l)} · ${l.desc} · ${gs.length} gymnasts</div></div></div>
+ $app.innerHTML=`<div class="top"><button class="btn ghost small" onclick="go('home')">← Gym</button><div class="title"><h1>${l.em} ${l.name}</h1><div class="sub">${l.team?'All ages':l.id==='rockets'?'Ages 7+':'Ages '+l.min+'–'+jmax(l)} · ${l.desc} · ${gs.length} gymnasts${gs.length?` · ⭐ ${gs.filter(g=>g.dreamDone).length}/${gs.length} dreams achieved`:''}</div></div></div>
  ${coachBar(l)}
  ${gs.length?`<div class="sect" style="margin-top:4px">🔔 Lessons this season</div>${lessonSummary(gs)}`:''}
  ${l.team||l.meet?teamBar(l,gs):''}
@@ -729,7 +729,7 @@ const needEv=g=>EVORDER.filter(e=>!hadLesson(g,e));
 const needTag=g=>{const m=needEv(g);return m.length?`<div class="need" title="Still needs a lesson this season">🔔 ${m.map(e=>EV(e).e).join(' ')}</div>`:`<div class="need ok">✅ Lessons done</div>`};
 function lessonSummary(gs){if(!gs.length)return'';return`<div class="lsum">${EVORDER.map(e=>{const n=gs.filter(g=>!hadLesson(g,e)).length;
  return`<div class="lchip ${n?'':'ok'}">${EV(e).e} <b>${EV(e).n}</b><span>${n?`🔔 ${n} still need${n===1?'s':''} a lesson`:'✅ Everyone done'}</span></div>`}).join('')}</div>`}
-function gCard(g){const r=readyInfo(g),l=LV[g.lvl];return`<button class="gcard" onclick="girlModal(${g.id})">${r&&r.ok?'<span class="ready">⬆️ Ready!</span>':''}${face(g)}<div class="nm">${g.first}</div><div class="meta">Age ${g.age} · ${l.em} ${mastered(g)}/${SETS[l.set].length}</div>${needTag(g)}</button>`}
+function gCard(g){const r=readyInfo(g),l=LV[g.lvl];return`<button class="gcard" onclick="girlModal(${g.id})">${r&&r.ok?'<span class="ready">⬆️ Ready!</span>':''}${face(g)}<div class="nm">${g.first}${dreamStar(g)}</div><div class="meta">Age ${g.age} · ${l.em} ${mastered(g)}/${SETS[l.set].length}</div>${needTag(g)}</button>`}
 
 function rRoster(){
  const gs=S.girls.slice().sort((a,b)=>LEVELS.findIndex(l=>l.id===a.lvl)-LEVELS.findIndex(l=>l.id===b.lvl)||a.age-b.age);
@@ -737,14 +737,14 @@ function rRoster(){
 }
 function rHof(){
  $app.innerHTML=`<div class="top"><button class="btn ghost small" onclick="go('home')">← Gym</button><div class="title"><h1>🏆 Hall of Fame</h1><div class="sub">Gymnasts who graduated after turning 17</div></div></div>
- ${S.hof.length?`<div class="roster">${S.hof.map(h=>`<div class="gcard">${face(h)}<div class="nm">${h.first} ${h.last}</div><div class="meta">${LV[h.lvl].em} ${LV[h.lvl].name}<br>${h.total} skills mastered${h.coach?'<br>🧢 Coaching '+LV[h.coach].name:''}</div></div>`).join('')}</div>`:'<div class="ask"><div class="q">No graduates yet!</div><div class="hint">When a gymnast turns 17 she graduates and joins the Hall of Fame.</div></div>'}`;
+ ${S.hof.length?`<div class="roster">${S.hof.map(h=>`<div class="gcard">${face(h)}<div class="nm">${h.first} ${h.last}${dreamStar(h)}</div><div class="meta">${LV[h.lvl].em} ${LV[h.lvl].name}<br>${h.total} skills mastered${h.coach?'<br>🧢 Coaching '+LV[h.coach].name:''}</div></div>`).join('')}</div>`:'<div class="ask"><div class="q">No graduates yet!</div><div class="hint">When a gymnast turns 17 she graduates and joins the Hall of Fame.</div></div>'}`;
 }
 
 function girlModal(id){
  const g=G(id),l=LV[g.lvl],r=readyInfo(g),set=SETS[l.set];
- openM(`<div class="newtop">${face(g)}<div><h2>${fullName(g)}</h2><div style="font-weight:800;opacity:.7">${l.em} ${l.name}</div>
+ openM(`<div class="newtop">${face(g)}<div><h2>${fullName(g)}${dreamStar(g)}</h2><div style="font-weight:800;opacity:.7">${l.em} ${l.name}</div>
  <div class="facts"><b>Age</b><span>${g.age}</span><b>Hair</b><span>${g.hair}, ${g.style}</span><b>Eyes</b><span>${g.eye}</span><b>Leotard</b><span>${g.leo}</span></div></div></div>
- <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}${favOn()?' 💖 learns 2× faster':''}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream}</span>${g.medals?`<b>Medals</b><span>🥇 ${g.medals.gold} &nbsp;🥈 ${g.medals.silver} &nbsp;🥉 ${g.medals.bronze}</span>`:''}</div>
+ <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}${favOn()?' 💖 learns 2× faster':''}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream} ${g.dreamDone?'<b style="color:var(--ok);opacity:1">⭐ Achieved!</b>':'<i style="opacity:.6">('+((DREAM_RULES[g.dream]||{}).how||'')+')</i>'}</span>${g.medals?`<b>Medals</b><span>🥇 ${g.medals.gold} &nbsp;🥈 ${g.medals.silver} &nbsp;🥉 ${g.medals.bronze}</span>`:''}</div>
  <div class="sect">Skills · ${mastered(g)}/${set.length} mastered</div>
  ${set.map(s=>{const p=g.sk[s.id];const pc=p?(p.done?100:Math.round(p.p/p.need*100)):0;return`<div class="skl"><span style="width:170px">${p&&p.done?'🏅':EVENTS.find(e=>e.id===s.ev).e} ${s.n}${favOn()&&isFav(g,s.id)?' 💖':''}</span><div class="bar"><i style="width:${pc}%"></i></div>${p&&p.done?`<span style="width:62px;font-size:12px">✨ ${polish(g,s.id)}%</span>`:''}</div>`}).join('')}
  ${r?(r.ok?`<div class="banner" style="margin-top:12px">⬆️ ${g.first} is ready for ${r.lv.em} ${r.lv.name}!<button class="btn small" onclick="promote(${g.id})">Move up!</button></div>`:`<div class="hint" style="margin-top:12px">${g.first} has mastered enough skills, but ${r.lv.name} is for ages ${r.lv.min}+. She'll move up after her next birthday${g.age+1<r.lv.min?'s':''}.</div>`):(nextLevel(g)?`<div class="hint" style="margin-top:12px">Master ${PROMOTE_NEED} skills to move up to ${nextLevel(g).name}.</div>`:`<div class="hint" style="margin-top:12px">💎 Top of the academy!</div>`)}
@@ -795,7 +795,7 @@ function rPractice(){
 function toggleSpeed(){SPEED=SPEED<1?1:0.5;const b=document.getElementById('spd');if(b)b.textContent=SPEED<1?'🐢 Slow-mo':'🐇 Normal'}
 function whoBar(){
  const g=G(PR.ids[PR.i]),p=prog(g,PR.skid),pc=p.done?100:Math.round(p.p/p.need*100);
- document.getElementById('who').innerHTML=`${face(g)}<div><div class="nm">${g.first} <span style="font-size:14px;opacity:.6">age ${g.age}</span></div>
+ document.getElementById('who').innerHTML=`${face(g)}<div><div class="nm">${g.first}${dreamStar(g)} <span style="font-size:14px;opacity:.6">age ${g.age}</span></div>
  <div style="font-size:13px;font-weight:800;opacity:.7">${p.done?`🏅 Mastered · ✨ Polish ${polish(g,PR.skid)}%`:'Learning '+SK[PR.skid].n}${favOn()&&isFav(g,PR.skid)?' · 💖 Favorite event: 2× faster':''}</div><div class="bar"><i style="width:${p.done?polish(g,PR.skid):pc}%;${p.done?'background:linear-gradient(90deg,#ffd84d,#ff9f1c)':''}"></i></div></div>
  <div class="line">${PR.ids.map((id,i)=>{const gg=G(id);return face(gg).replace('<svg ',`<svg class="${i===PR.i?'cur':i<PR.i?'dn':''}" `)}).join('')}</div>`;
 }
@@ -979,7 +979,7 @@ function meetFinal(){
  const teams=MT.gyms.map(gm=>({gm,v:RT_EVENTS.reduce((a,e)=>a+gm.girls.map(x=>x.sc[e]).sort((p,q)=>q-p).slice(0,3).reduce((s,v)=>s+v,0),0)})).sort((a,b)=>b.v-a.v);
  const tPlace=teams.findIndex(t=>t.gm.own)+1;
  if(!MT.awarded){MT.awarded=1;let pts=0;const med={};
-  const give=(x,r)=>{if(r>3)return;const k=['gold','silver','bronze'][r-1];x.g.medals=x.g.medals||{gold:0,silver:0,bronze:0};x.g.medals[k]++;pts+=[30,20,10][r-1];med[x.first]=(med[x.first]||'')+MED[r]};
+  const give=(x,r)=>{if(r>3)return;const k=['gold','silver','bronze'][r-1];x.g.medals=x.g.medals||{gold:0,silver:0,bronze:0};x.g.medals[k]++;if(r===1&&MT.team==='diamond')x.g.medals.goldD=(x.g.medals.goldD||0)+1;pts+=[30,20,10][r-1];med[x.first]=(med[x.first]||'')+MED[r]};
   for(const ev of RT_EVENTS)rankRows(x=>x.sc[ev]).forEach(o=>{if(o.gm.own)give(o.x,o.rank)});
   aa.forEach(o=>{if(o.gm.own)give(o.x,o.rank)});
   pts+=[0,150,100,50][tPlace]||0;MT.pts=pts;MT.med=med;S.pts+=pts;
@@ -1025,7 +1025,7 @@ function coachTick(){let changed=false;
  if(changed)save();
  document.querySelectorAll('[data-les]').forEach(e=>{const h=HF(+e.dataset.les);if(h)e.textContent=mmss(LESSON-(h.t||0))});
 }
-function coachBar(l){const cs=coachesOf(l.id),free=S.hof.filter(x=>!x.coach).length;let o=cs.map(h=>`<div class="cbar">${face(h)}<div style="flex:1"><b>Coach ${h.first} ${h.last}</b><div class="m">${coachStatus(h)} · next lesson in <span data-les="${h.id}">${mmss(LESSON-(h.t||0))}</span></div></div><button class="btn ghost small" onclick="go('staff')">Manage</button></div>`).join('');
+function coachBar(l){const cs=coachesOf(l.id),free=S.hof.filter(x=>!x.coach).length;let o=cs.map(h=>`<div class="cbar">${face(h)}<div style="flex:1"><b>Coach ${h.first} ${h.last}${dreamStar(h)}</b><div class="m">${coachStatus(h)} · next lesson in <span data-les="${h.id}">${mmss(LESSON-(h.t||0))}</span></div></div><button class="btn ghost small" onclick="go('staff')">Manage</button></div>`).join('');
  if(cs.length<MAXC)o+=`<div class="cbar"><span style="font-size:26px">🧢</span><div style="flex:1"><b>${cs.length?'Room for one more coach':'No assistant coaches'}</b><div class="m">${free?(cs.length?'A second coach teaches a different skill at the same time.':'Hire up to 2 graduates to teach this class.'):'Graduates can become coaches when they turn 17.'}</div></div>${free?`<button class="btn small" onclick="hireModal('${l.id}')">Hire a coach</button>`:''}</div>`;
  return o}
 
@@ -1048,7 +1048,7 @@ function assignModal(id,from){
   return`<button ${full?'class="lock"':''} onclick="${full?'':`assign(${id},'${l.id}','${from}')`}"><span style="font-size:24px">${l.em}</span>${l.name}<span class="a">${mine?'✓ Her class now':full?'Full: '+cs.map(c=>c.first).join(' & '):cs.length?'With Coach '+cs[0].first:n+' gymnasts'}</span></button>`}).join('')}</div>
  <div class="row" style="margin-top:12px"><button class="btn ghost" onclick="${from==='grad'?'showGrad()':'closeM()'}">← Back</button></div>`)}
 function assign(id,lvl,from){const h=HF(id),l=LV[lvl];if(h.coach!==lvl&&coachesOf(lvl).length>=MAXC)return;
- h.coach=lvl;h.t=0;if(from==='grad')S.gradQ.shift();save();closeM();toast(`🧢 Coach ${h.first} is now in charge of ${l.em} ${l.name}!`);
+ h.coach=lvl;h.t=0;if(h.dream==='be a gymnastics coach'&&!h.dreamDone){h.dreamDone=S.season;S.pts+=75;setTimeout(()=>{toast(`⭐ ${h.first} achieved her dream: to be a gymnastics coach! +75 ⭐`,3500);confetti()},600)}if(from==='grad')S.gradQ.shift();save();closeM();toast(`🧢 Coach ${h.first} is now in charge of ${l.em} ${l.name}!`);
  render();setTimeout(checkQueue,200)}
 function hireModal(lvl){const free=S.hof.filter(x=>!x.coach);
  openM(`<h2 style="font-weight:900">🧢 Hire a coach for ${LV[lvl].em} ${LV[lvl].name}</h2>
@@ -1062,10 +1062,10 @@ function fire(id){const h=HF(id);toast(`Coach ${h.first} no longer teaches ${LV[
 function rStaff(){const cs=coaches(),free=S.hof.filter(h=>!h.coach);
  $app.innerHTML=`<div class="top"><button class="btn ghost small" onclick="go('home')">← Gym</button><div class="title"><h1>🧢 Coaching Staff</h1><div class="sub">Graduates you hire teach a class for you</div></div></div>
  <div class="sect">Your coaches (${cs.length})</div>
- ${cs.length?cs.map(h=>`<div class="cbar">${face(h)}<div style="flex:1"><b>Coach ${h.first} ${h.last}</b><div class="m">${LV[h.coach].em} ${LV[h.coach].name} · ${coachStatus(h)}</div></div>
+ ${cs.length?cs.map(h=>`<div class="cbar">${face(h)}<div style="flex:1"><b>Coach ${h.first} ${h.last}${dreamStar(h)}</b><div class="m">${LV[h.coach].em} ${LV[h.coach].name} · ${coachStatus(h)}</div></div>
   <button class="btn ghost small" onclick="go('cls',{lvl:'${h.coach}'})">Visit</button><button class="btn ghost small" onclick="assignModal(${h.id},'staff')">Change class</button><button class="btn small pink" onclick="fireModal(${h.id})">Fire</button></div>`).join(''):'<div class="hint" style="text-align:left">No coaches yet.</div>'}
  <div class="sect">Graduates you can hire (${free.length})</div>
- ${free.length?`<div class="roster">${free.map(h=>`<div class="gcard">${face(h)}<div class="nm">${h.first} ${h.last}</div><div class="meta">${LV[h.lvl].em} ${LV[h.lvl].name} · ${h.total} skills</div><button class="btn small" style="margin-top:6px" onclick="assignModal(${h.id},'staff')">Hire</button></div>`).join('')}</div>`:'<div class="hint" style="text-align:left">When a gymnast turns 17 and graduates, she shows up here.</div>'}`}
+ ${free.length?`<div class="roster">${free.map(h=>`<div class="gcard">${face(h)}<div class="nm">${h.first} ${h.last}${dreamStar(h)}</div><div class="meta">${LV[h.lvl].em} ${LV[h.lvl].name} · ${h.total} skills</div><button class="btn small" style="margin-top:6px" onclick="assignModal(${h.id},'staff')">Hire</button></div>`).join('')}</div>`:'<div class="hint" style="text-align:left">When a gymnast turns 17 and graduates, she shows up here.</div>'}`}
 
 /* ---- balanced sign-ups ---- */
 const BANDS=[[3,4],[5,6],[7,10],[11,12]];
@@ -1093,7 +1093,7 @@ function drawPick(){const sk=SK[PICK.skid],gs=S.girls.filter(g=>g.lvl===PICK.lvl
  openM(`<h2 style="font-weight:900">${EV(sk.ev).e} ${sk.n}</h2><div style="font-weight:800;opacity:.7;margin-bottom:8px">Who should practice? Tap to choose.</div>
  <div class="row" style="justify-content:flex-start;margin-bottom:10px"><button class="btn ghost small" onclick="PICK.sel=new Set(S.girls.filter(g=>g.lvl===PICK.lvl).map(g=>g.id));drawPick()">Select all</button><button class="btn ghost small" onclick="PICK.sel.clear();drawPick()">Clear</button>${(()=>{const ev=SK[PICK.skid].ev,n=gs.filter(g=>!hadLesson(g,ev)).length;return n?`<button class="btn small" onclick="PICK.sel=new Set(S.girls.filter(g=>g.lvl===PICK.lvl&&!hadLesson(g,'${ev}')).map(g=>g.id));drawPick()">🔔 Only girls who need a ${EV(ev).n} lesson (${n})</button>`:''})()}</div>
  <div class="roster">${gs.map(g=>{const p=g.sk[sk.id],on=PICK.sel.has(g.id);const st=p&&p.done?'🏅 Mastered':p?`${Math.round(p.p/p.need*100)}% learned`:'Not started';
-  return`<button class="gcard pk ${on?'on':''}" onclick="PICK.sel.has(${g.id})?PICK.sel.delete(${g.id}):PICK.sel.add(${g.id});drawPick()">${on?'<span class="ready" style="background:#18b26b;color:#fff">✓</span>':''}${face(g)}<div class="nm">${g.first}</div><div class="meta">Age ${g.age} · ${st}</div>${hadLesson(g,sk.ev)?'':`<div class="need">🔔 needs ${EV(sk.ev).n}</div>`}</button>`}).join('')}</div>
+  return`<button class="gcard pk ${on?'on':''}" onclick="PICK.sel.has(${g.id})?PICK.sel.delete(${g.id}):PICK.sel.add(${g.id});drawPick()">${on?'<span class="ready" style="background:#18b26b;color:#fff">✓</span>':''}${face(g)}<div class="nm">${g.first}${dreamStar(g)}</div><div class="meta">Age ${g.age} · ${st}</div>${hadLesson(g,sk.ev)?'':`<div class="need">🔔 needs ${EV(sk.ev).n}</div>`}</button>`}).join('')}</div>
  <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeM()">Cancel</button><button class="btn pink" ${PICK.sel.size?'':'disabled'} onclick="const o=PICK;closeM();startPractice(o.lvl,o.skid,[...o.sel])">${PICK.sel.size===1?'Coach one-on-one':'Coach '+PICK.sel.size+' gymnasts'} →</button></div>`)}
 function soloModal(id){const g=G(id),l=LV[g.lvl],set=SETS[l.set].slice();
  if(l.team||l.meet){const R=routineOf(l.id);for(const e of RT_EVENTS)for(const sid of R[e])if(!set.includes(SK[sid]))set.push(SK[sid])}
@@ -1121,11 +1121,29 @@ function seasonModal(){const q=seasonGoals();
 function trySeasonEnd(){if(SCREEN==='practice'||SCREEN==='meet'||$m.classList.contains('on'))return;if(!seasonGoals().ok)return;
  newSeason();render();checkQueue()}
 
+/* ---- dreams ---- */
+const mastd=(g,ids)=>ids.some(id=>g.sk[id]&&g.sk[id].done);
+const DREAM_RULES={
+ 'do a split':{how:'Master a split jump or split leap',ok:g=>mastd(g,['r_bsp','p_sl','u_swl'])},
+ 'do a cartwheel on the beam':{how:'Master the Cartwheel on Beam',ok:g=>mastd(g,['r_bcw'])},
+ 'do a back handspring':{how:'Master a back handspring (floor or beam)',ok:g=>mastd(g,['a_robhs','u_bbh'])},
+ 'do a double back':{how:'Master the Double Back (floor or bars)',ok:g=>mastd(g,['d_db','d_dbf'])},
+ 'win a gold medal':{how:'Win a 🥇 at a meet',ok:g=>!!(g.medals&&g.medals.gold)},
+ 'be on Team Diamond':{how:'Move up to 💎 Team Diamond',ok:g=>g.lvl==='diamond'},
+ 'go to the Olympics':{how:'Win a 🥇 while on 💎 Team Diamond',ok:g=>g.lvl==='diamond'&&!!(g.medals&&g.medals.goldD)},
+ 'be a gymnastics coach':{how:'Graduate and get hired as a coach',ok:()=>false}
+};
+const dreamStar=g=>g&&g.dreamDone?' ⭐':'';
+function checkDreams(){if(!S)return;const got=[];
+ for(const g of S.girls){if(g.dreamDone)continue;const r=DREAM_RULES[g.dream];if(r&&r.ok(g)){g.dreamDone=S.season;S.pts+=75;got.push(g)}}
+ if(got.length){saveLocal();setTimeout(()=>{got.forEach((g,i)=>setTimeout(()=>{toast(`⭐ ${g.first} achieved her dream: to ${g.dream}! +75 ⭐`,3500)},i*1800));confetti()},400)}}
+function dreamCount(){const n=S.girls.filter(g=>g.dreamDone).length;return`⭐ Dreams achieved: ${n}/${S.girls.length}`}
+
 /* ---- time: arrivals & seasons ---- */
 function newSeason(){
  S.season++;const grads=[],moved=[];
  for(const g of S.girls.slice()){g.age++;
-  if(g.age>16){grads.push(g.first);const hid=S.nid++;S.gradQ.push(hid);S.hof.push({id:hid,coach:null,t:0,medals:g.medals,first:g.first,last:g.last,lvl:g.lvl,total:Object.values(g.sk).filter(x=>x.done).length,hairC:g.hairC,style:g.style,eyeC:g.eyeC,skin:g.skin,leoC:g.leoC,acc:g.acc,freck:g.freck,age:17});S.girls.splice(S.girls.indexOf(g),1);continue}
+  if(g.age>16){grads.push(g.first);const hid=S.nid++;S.gradQ.push(hid);S.hof.push({id:hid,coach:null,t:0,medals:g.medals,dream:g.dream,dreamDone:g.dreamDone,first:g.first,last:g.last,lvl:g.lvl,total:Object.values(g.sk).filter(x=>x.done).length,hairC:g.hairC,style:g.style,eyeC:g.eyeC,skin:g.skin,leoC:g.leoC,acc:g.acc,freck:g.freck,age:17});S.girls.splice(S.girls.indexOf(g),1);continue}
   const l=LV[g.lvl];if(l.max<g.age&&!l.team){const to=g.age<=6?'kinder':g.age<=10?'sparkle':l.id==='sparkle'?'stars':null;if(to&&to!==g.lvl){g.lvl=to;moved.push(g.first+' → '+LV[to].name)}}}
  for(const g of S.queue)g.age=Math.min(12,g.age+1);
  pickQuitters();
@@ -1272,7 +1290,7 @@ syncHook=()=>Sync.soon();
  Sync.paint();Sync.run();
 })();
 
-const APP_VERSION='1798248339';
+const APP_VERSION='1798249375';
 /* ===== Auto-update: load the newest version even if the phone saved an old copy ===== */
 (function(){
  async function check(){
