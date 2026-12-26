@@ -131,6 +131,7 @@ const LEVELS=[
  {id:'kinder',name:'Kinder Kartwheelers',em:'🌈',min:5,max:6,entry:1,set:'kinder',desc:'Kindergarten class',col:'#ffc94d'},
  {id:'sparkle',name:'Sparkle Starters',em:'✨',min:7,max:10,entry:1,set:'sparkle',desc:'Beginner class',col:'#5fd6a6'},
  {id:'stars',name:'Shooting Stars',em:'🌠',min:11,max:16,jmax:12,entry:1,set:'sparkle',desc:'Beginner class for big kids · can stay until 16',col:'#4cc3e8'},
+ {id:'tumbling',name:'Flip Factory Tumbling',em:'🌀',min:5,max:12,addon:1,set:'tumbling',desc:'Extra class · every floor skill from every level · girls stay in their own class too',col:'#ff8a3d'},
  {id:'rockets',name:'Rising Rockets',em:'🚀',min:7,max:16,set:'rockets',meet:1,desc:'Intermediate class · competes each season',col:'#6f9bff'},
  {id:'amethyst',name:'Team Amethyst',em:'💜',min:3,max:16,team:1,set:'amethyst',desc:'Competition team · Level 1',col:'#a874ff'},
  {id:'sapphire',name:'Team Sapphire',em:'💙',min:3,max:16,team:1,set:'sapphire',desc:'Competition team · Level 2',col:'#3f6bff'},
@@ -555,6 +556,8 @@ S_('diamond','d_pir','Giant with Pirouette','bars',{bar:'high',f:['knees','toes'
 S_('diamond','d_dbf','Double Back Flyaway','bars',{bar:'high',f:['tuck','toes','height','landing'],b:(B,c)=>{bFly(B,c,{rots:2,shape:'tuck'});bEnd(B)}});
 S_('diamond','d_y15','Yurchenko 1½','vault',{v:'table',x:10,f:['knees','toes','together','height','landing'],b:(B,c)=>vYur(B,c,1,'layout',1.5,300)});
 S_('diamond','d_ydf','Yurchenko Double Full','vault',{v:'table',x:10,f:['knees','toes','together','height','landing'],b:(B,c)=>vYur(B,c,1,'layout',2,300)});
+// Tumbling class: every floor skill from every level, easiest first
+SETS.tumbling=[];for(const st of ['mini','kinder','sparkle','rockets','amethyst','sapphire','ruby','diamond'])for(const sk of SETS[st])if(sk.ev==='floor'&&!SETS.tumbling.includes(sk))SETS.tumbling.push(sk);
 
 /* ---- faults ---- */
 function applyFault(F,fault,A){
@@ -666,7 +669,7 @@ function prog(g,id){if(!g.sk[id]){const ex=0.6+g.talent*1.8;g.sk[id]={need:Math.
 const mastered=(g,set)=>(SETS[set||LV[g.lvl].set]||[]).filter(s=>g.sk[s.id]&&g.sk[s.id].done).length;
 function nextLevel(g){const i=LEVELS.findIndex(l=>l.id===g.lvl);const l=LEVELS[i];
  if(l.id==='mini')return LV.kinder;if(l.id==='kinder')return g.age<=10?LV.sparkle:LV.stars;if(l.id==='sparkle'||l.id==='stars')return LV.rockets;
- if(l.id==='diamond')return null;return LEVELS[i+1];}
+ if(l.id==='diamond')return null;return LEVELS.slice(i+1).find(x=>!x.addon);}
 function readyInfo(g){const n=nextLevel(g);if(!n)return null;if(mastered(g)<PROMOTE_NEED)return null;return{lv:n,ok:true}}
 const TITLES=[[0,'Assistant Coach'],[300,'Coach'],[900,'Head Coach'],[2000,'Star Coach'],[4000,'Elite Coach'],[8000,'Olympic Coach']];
 const title=()=>TITLES.filter(t=>S.pts>=t[0]).pop()[1];
@@ -700,21 +703,22 @@ function rHome(){
  ${(()=>{const t=LEVELS.filter(l=>(l.team||l.meet)&&meetReady(l.id));return t.length?`<div class="banner">🏆 Meet season! ${t.map(l=>l.em+' '+l.name).join(', ')} can compete in the ${MEETS[(S.season-1)%MEETS.length]}.<button class="btn small pink" onclick="go('cls',{lvl:'${t[0].id}'})">Go</button></div>`:''})()}
  <div class="sect">Classes</div><div class="grid">${LEVELS.filter(l=>!l.team).map(lvlCard).join('')}</div>
  <div class="sect">💎 Competition Teams — earned by moving up</div><div class="grid">${LEVELS.filter(l=>l.team).map(lvlCard).join('')}</div>
- <div class="hint">Gymnasts move up after mastering ${PROMOTE_NEED} of their level's skills. A few new girls sign up every 20 minutes of coaching. A new season starts (and everyone has a birthday) once every gymnast has had a lesson on all 4 events and every team has done its meet. Tap the 🎂 Season button to see what's left.</div>`;
+ <div class="hint">Gymnasts move up after mastering ${PROMOTE_NEED} of their level's skills. A few new girls sign up every 20 minutes of coaching. A new season starts (and everyone has a birthday) once every gymnast has had a lesson on each of her events and every team has done its meet. Tap the 🎂 Season button to see what's left.</div>`;
 }
-function lvlCard(l){const gs=S.girls.filter(g=>g.lvl===l.id);const rd=gs.filter(g=>{const r=readyInfo(g);return r&&r.ok}).length;
+function lvlCard(l){const gs=S.girls.filter(g=>inCls(g,l.id));const rd=gs.filter(g=>{const r=readyInfo(g);return r&&r.ok}).length;
  return`<button class="lvl" onclick="go('cls',{lvl:'${l.id}'})"><div class="stripe" style="background:${l.col}"></div><span class="cnt">${gs.length} 👧</span><div class="em">${l.em}</div><h3>${l.name}</h3>
  <div class="ages">${l.team?'All ages':l.id==='rockets'?'Ages 7+':'Ages '+l.min+'–'+jmax(l)} · ${l.desc}</div>${rd?`<span class="tag">⬆️ ${rd} ready to move up</span>`:''}
  ${(()=>{const n=gs.filter(g=>needEv(g).length).length;return n?`<span class="tag">🔔 ${n} need${n===1?'s':''} lessons</span> `:gs.length?'<span class="tag" style="background:#d8f8e7;color:#0f8a52">✅ Lessons done</span> ':''})()}${coachesOf(l.id).length?`<span class="tag" style="background:#efe4ff;color:var(--purple)">🧢 ${coachesOf(l.id).map(c=>'Coach '+c.first).join(' & ')}</span>`:''}<div class="faces">${gs.slice(0,9).map(face).join('')}</div></button>`}
 
 function rClass(){
- const l=LV[CUR.lvl],gs=S.girls.filter(g=>g.lvl===l.id),set=SETS[l.set];
+ const l=LV[CUR.lvl],gs=S.girls.filter(g=>inCls(g,l.id)),set=SETS[l.set];
  $app.innerHTML=`<div class="top"><button class="btn ghost small" onclick="go('home')">← Gym</button><div class="title"><h1>${l.em} ${l.name}</h1><div class="sub">${l.team?'All ages':l.id==='rockets'?'Ages 7+':'Ages '+l.min+'–'+jmax(l)} · ${l.desc} · ${gs.length} gymnasts${gs.length?` · ⭐ ${gs.filter(g=>g.dreamDone).length}/${gs.length} dreams achieved`:''}</div></div></div>
  ${coachBar(l)}
- ${gs.length?`<div class="sect" style="margin-top:4px">🔔 Lessons this season</div>${lessonSummary(gs)}`:''}
+ ${gs.length?`<div class="sect" style="margin-top:4px">🔔 Lessons this season</div>${lessonSummary(gs,l.addon?['floor']:null)}`:''}
  ${l.team||l.meet?teamBar(l,gs):''}
- ${gs.length?`<div class="roster">${gs.map(gCard).join('')}</div>`:`<div class="ask"><div class="q">No gymnasts in this ${l.team?'team':'class'} yet.</div><div class="hint">${l.entry?'Place new gymnasts here when they sign up.':'Gymnasts join by moving up from the level before.'}</div></div>`}
- <div class="sect">Coach a skill</div><div class="events">${EVENTS.map(e=>{const nn=gs.filter(g=>!hadLesson(g,e.id)).length;return`<div class="ev"><h3>${e.e} ${e.n}${nn?` <span class="tag" style="vertical-align:middle">🔔 ${nn} need${nn===1?'s':''} a lesson</span>`:''}</h3>${set.filter(s=>s.ev===e.id).map(s=>{const m=gs.filter(g=>g.sk[s.id]&&g.sk[s.id].done).length;
+ ${l.addon?`<div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="btn pink" onclick="TADD=null;tumbAddModal()">➕ Add girls to tumbling</button><span class="chip">Girls stay in their own class, and floor skills learned here count there too</span></div>`:''}
+ ${gs.length?`<div class="roster">${gs.map(gCard).join('')}</div>`:`<div class="ask"><div class="q">No gymnasts in this ${l.team?'team':'class'} yet.</div><div class="hint">${l.addon?'Add girls ages 5–12 from any class with the button above.':l.entry?'Place new gymnasts here when they sign up.':'Gymnasts join by moving up from the level before.'}</div></div>`}
+ <div class="sect">Coach a skill</div><div class="events">${EVENTS.filter(e=>set.some(s=>s.ev===e.id)).map(e=>{const nn=gs.filter(g=>!hadLesson(g,e.id)).length;return`<div class="ev"><h3>${e.e} ${e.n}${nn?` <span class="tag" style="vertical-align:middle">🔔 ${nn} need${nn===1?'s':''} a lesson</span>`:''}</h3>${set.filter(s=>s.ev===e.id).map(s=>{const m=gs.filter(g=>g.sk[s.id]&&g.sk[s.id].done).length;
   return`<div class="sk"><div class="n">${s.n}<div class="m">${m}/${gs.length} mastered${s.pre?' · 🔒 needs '+SK[s.pre].n+' first':''}</div></div><button class="btn small pink" ${gs.length?'':'disabled'} onclick="pickGirls('${l.id}','${s.id}')">Coach</button></div>`}).join('')}</div>`}).join('')}</div>
  ${l.team||l.meet?routineExtras(l,gs):''}`;
 }
@@ -725,11 +729,13 @@ function routineExtras(l,gs){const R=routineOf(l.id),own=new Set(SETS[l.set].map
  return`<div class="sect">Other skills in your routines</div><div class="events">${EVENTS.map(e=>{const ss=ids.filter(id=>SK[id].ev===e.id);if(!ss.length)return'';return`<div class="ev"><h3>${e.e} ${e.n}</h3>${ss.map(id=>{const s=SK[id],m=gs.filter(g=>g.sk[id]&&g.sk[id].done).length;
   return`<div class="sk"><div class="n">${s.n}<div class="m">${SETNAME[s.set]} · ${m}/${gs.length} mastered</div></div><button class="btn small pink" ${gs.length?'':'disabled'} onclick="pickGirls('${l.id}','${id}')">Coach</button></div>`}).join('')}</div>`}).join('')}</div>`}
 const EVORDER=['bars','beam','vault','floor'];
-const needEv=g=>EVORDER.filter(e=>!hadLesson(g,e));
+const inCls=(g,lvl)=>lvl==='tumbling'?!!g.tumb:g.lvl===lvl;
+const gEv=g=>EVORDER.filter(e=>SETS[LV[g.lvl].set].some(s=>s.ev===e));
+const needEv=g=>gEv(g).filter(e=>!hadLesson(g,e));
 const needTag=g=>{const m=needEv(g);return m.length?`<div class="need" title="Still needs a lesson this season">🔔 ${m.map(e=>EV(e).e).join(' ')}</div>`:`<div class="need ok">✅ Lessons done</div>`};
-function lessonSummary(gs){if(!gs.length)return'';return`<div class="lsum">${EVORDER.map(e=>{const n=gs.filter(g=>!hadLesson(g,e)).length;
+function lessonSummary(gs,evs){if(!gs.length)return'';return`<div class="lsum">${(evs||gEv(gs[0])).map(e=>{const n=gs.filter(g=>!hadLesson(g,e)).length;
  return`<div class="lchip ${n?'':'ok'}">${EV(e).e} <b>${EV(e).n}</b><span>${n?`🔔 ${n} still need${n===1?'s':''} a lesson`:'✅ Everyone done'}</span></div>`}).join('')}</div>`}
-function gCard(g){const r=readyInfo(g),l=LV[g.lvl];return`<button class="gcard" onclick="girlModal(${g.id})">${r&&r.ok?'<span class="ready">⬆️ Ready!</span>':''}${face(g)}<div class="nm">${g.first}${dreamStar(g)}</div><div class="meta">Age ${g.age} · ${l.em} ${mastered(g)}/${SETS[l.set].length}</div>${needTag(g)}</button>`}
+function gCard(g){const r=readyInfo(g),l=LV[g.lvl];return`<button class="gcard" onclick="girlModal(${g.id})">${r&&r.ok?'<span class="ready">⬆️ Ready!</span>':''}${face(g)}<div class="nm">${g.first}${dreamStar(g)}</div><div class="meta">Age ${g.age} · ${l.em} ${mastered(g)}/${SETS[l.set].length}${g.tumb?' · 🌀':''}</div>${needTag(g)}</button>`}
 
 function rRoster(){
  const gs=S.girls.slice().sort((a,b)=>LEVELS.findIndex(l=>l.id===a.lvl)-LEVELS.findIndex(l=>l.id===b.lvl)||a.age-b.age);
@@ -742,13 +748,13 @@ function rHof(){
 
 function girlModal(id){
  const g=G(id),l=LV[g.lvl],r=readyInfo(g),set=SETS[l.set];
- openM(`<div class="newtop">${face(g)}<div><h2>${fullName(g)}${dreamStar(g)}</h2><div style="font-weight:800;opacity:.7">${l.em} ${l.name}</div>
+ openM(`<div class="newtop">${face(g)}<div><h2>${fullName(g)}${dreamStar(g)}</h2><div style="font-weight:800;opacity:.7">${l.em} ${l.name}${g.tumb?' · 🌀 Tumbling':''}</div>
  <div class="facts"><b>Age</b><span>${g.age}</span><b>Hair</b><span>${g.hair}, ${g.style}</span><b>Eyes</b><span>${g.eye}</span><b>Leotard</b><span>${g.leo}</span></div></div></div>
  <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}${favOn()?' 💖 learns 2× faster':''}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream} ${g.dreamDone?'<b style="color:var(--ok);opacity:1">⭐ Achieved!</b>':'<i style="opacity:.6">('+((DREAM_RULES[g.dream]||{}).how||'')+')</i>'}</span>${g.medals?`<b>Medals</b><span>🥇 ${g.medals.gold} &nbsp;🥈 ${g.medals.silver} &nbsp;🥉 ${g.medals.bronze}</span>`:''}</div>
  <div class="sect">Skills · ${mastered(g)}/${set.length} mastered</div>
  ${set.map(s=>{const p=g.sk[s.id];const pc=p?(p.done?100:Math.round(p.p/p.need*100)):0;return`<div class="skl"><span style="width:170px">${p&&p.done?'🏅':EVENTS.find(e=>e.id===s.ev).e} ${s.n}${favOn()&&isFav(g,s.id)?' 💖':''}</span><div class="bar"><i style="width:${pc}%"></i></div>${p&&p.done?`<span style="width:62px;font-size:12px">✨ ${polish(g,s.id)}%</span>`:''}</div>`}).join('')}
  ${r?(r.ok?`<div class="banner" style="margin-top:12px">⬆️ ${g.first} is ready for ${r.lv.em} ${r.lv.name}!<button class="btn small" onclick="promote(${g.id})">Move up!</button></div>`:`<div class="hint" style="margin-top:12px">${g.first} has mastered enough skills, but ${r.lv.name} is for ages ${r.lv.min}+. She'll move up after her next birthday${g.age+1<r.lv.min?'s':''}.</div>`):(nextLevel(g)?`<div class="hint" style="margin-top:12px">Master ${PROMOTE_NEED} skills to move up to ${nextLevel(g).name}.</div>`:`<div class="hint" style="margin-top:12px">💎 Top of the academy!</div>`)}
- <div class="row" style="margin-top:14px"><button class="btn pink" onclick="soloModal(${g.id})">🤸 Coach one-on-one</button><button class="btn ghost" onclick="closeM()">Close</button></div>`);
+ <div class="row" style="margin-top:14px"><button class="btn pink" onclick="soloModal(${g.id})">🤸 Coach one-on-one</button>${g.tumb?`<button class="btn ghost" onclick="tumbJoin(${g.id},0)">🌀 Leave tumbling</button>`:tumbOK(g)?`<button class="btn" onclick="tumbJoin(${g.id},1)">🌀 Join tumbling</button>`:''}<button class="btn ghost" onclick="closeM()">Close</button></div>`);
 }
 function promote(id){const g=G(id),r=readyInfo(g);if(!r||!r.ok)return;g.lvl=r.lv.id;S.pts+=100;save();closeM();confetti();toast(`🎉 ${g.first} moved up to ${r.lv.em} ${r.lv.name}! +100 ⭐`);render()}
 
@@ -767,7 +773,7 @@ function showNew(){
  <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream}</span></div>
  <div class="sect" style="margin-bottom:0">Which class should ${g.first} join?</div><div id="pmsg" class="msg"></div>
  <div class="place">${LEVELS.filter(l=>l.entry).map(l=>`<button id="pl_${l.id}" onclick="place('${l.id}')"><span style="font-size:24px">${l.em}</span>${l.name}<span class="a">Ages ${jmin(l)}–${jmax(l)}</span></button>`).join('')}
- ${LEVELS.filter(l=>!l.entry).map(l=>`<button class="lock" onclick="place('${l.id}')"><span style="font-size:24px">${l.em}</span>${l.name}<span class="a">🔒 Earned</span></button>`).join('')}</div>`);
+ ${LEVELS.filter(l=>!l.entry&&!l.addon).map(l=>`<button class="lock" onclick="place('${l.id}')"><span style="font-size:24px">${l.em}</span>${l.name}<span class="a">🔒 Earned</span></button>`).join('')}</div>`);
 }
 const jmin=l=>l.jmin||l.min,jmax=l=>l.jmax||l.max;
 function place(id){
@@ -783,7 +789,7 @@ function place(id){
 
 /* ---- practice ---- */
 let PR=null;
-function startPractice(lvl,skid,ids){const gs=S.girls.filter(g=>g.lvl===lvl&&(!ids||ids.includes(g.id)));if(!gs.length)return;PR={lvl,skid,ids:gs.map(g=>g.id),i:0,ok:0,newM:[]};go('practice');}
+function startPractice(lvl,skid,ids){const gs=S.girls.filter(g=>inCls(g,lvl)&&(!ids||ids.includes(g.id)));if(!gs.length)return;PR={lvl,skid,ids:gs.map(g=>g.id),i:0,ok:0,newM:[]};go('practice');}
 function rPractice(){
  const sk=SK[PR.skid],l=LV[PR.lvl],ev=EVENTS.find(e=>e.id===sk.ev);
  $app.innerHTML=`<div class="top"><button class="btn ghost small" onclick="go('cls',{lvl:'${PR.lvl}'})">← ${l.name}</button><div class="title"><h1>${ev.e} ${sk.n}</h1><div class="sub">${ev.n} · ${l.em} ${l.name}</div></div></div>
@@ -853,7 +859,7 @@ function done(){
 
 /* ============================ ROUTINES & MEETS ============================ */
 const SETORDER=['mini','kinder','sparkle','rockets','amethyst','sapphire','ruby','diamond'];
-const SETNAME={mini:'🐣 Mini Flippers',kinder:'🌈 Kinder Kartwheelers',sparkle:'✨ Beginner',rockets:'🚀 Rising Rockets',amethyst:'💜 Team Amethyst',sapphire:'💙 Team Sapphire',ruby:'❤️ Team Ruby',diamond:'💎 Team Diamond'};
+const SETNAME={tumbling:'🌀 Tumbling',mini:'🐣 Mini Flippers',kinder:'🌈 Kinder Kartwheelers',sparkle:'✨ Beginner',rockets:'🚀 Rising Rockets',amethyst:'💜 Team Amethyst',sapphire:'💙 Team Sapphire',ruby:'❤️ Team Ruby',diamond:'💎 Team Diamond'};
 const tier=s=>SETORDER.indexOf(s.set);
 const sval=s=>(tier(s)+1)/10;
 const RT_EVENTS=['vault','bars','beam','floor'],RT_MIN=4,RT_MAX=8;
@@ -1005,7 +1011,7 @@ const coachOf=lvl=>S.hof.find(h=>h.coach===lvl);
 const MAXC=2,coachesOf=lvl=>S.hof.filter(h=>h.coach===lvl).sort((a,b)=>a.id-b.id);
 const HF=id=>S.hof.find(h=>h.id===id);
 function lessonPool(lvl,skip){ // the earliest skill someone still needs; once all are mastered, polish the least-practiced one
- const gs=S.girls.filter(g=>g.lvl===lvl);if(!gs.length)return null;
+ const gs=S.girls.filter(g=>inCls(g,lvl));if(!gs.length)return null;
  const set=SETS[LV[lvl].set].filter(s=>!skip.includes(s.id));if(LV[lvl].team||LV[lvl].meet){const R=routineOf(lvl);for(const e of RT_EVENTS)for(const id of R[e])if(!skip.includes(id)&&!set.includes(SK[id]))set.push(SK[id])}
  const ok=(g,s)=>!s.pre||(g.sk[s.pre]&&g.sk[s.pre].done);
  for(const s of set){const who=gs.filter(g=>!(g.sk[s.id]&&g.sk[s.id].done)&&ok(g,s));if(who.length)return{s,who}}
@@ -1014,7 +1020,7 @@ function lessonPool(lvl,skip){ // the earliest skill someone still needs; once a
 function coachLesson(h){ // each coach in a class takes a different skill
  const skip=[];for(const c of coachesOf(h.coach)){const L=lessonPool(h.coach,skip);if(c.id===h.id)return L;if(L)skip.push(L.s.id)}
  return null}
-function coachStatus(h){const L=coachLesson(h);const gs=S.girls.filter(g=>g.lvl===h.coach);
+function coachStatus(h){const L=coachLesson(h);const gs=S.girls.filter(g=>inCls(g,h.coach));
  if(!gs.length)return'Waiting for gymnasts to join';if(!L)return'Resting';if(L.polish)return`Polishing the ${L.s.n}`;
  return`Teaching the ${L.s.n} · ${gs.filter(g=>g.sk[L.s.id]&&g.sk[L.s.id].done).length}/${gs.length} mastered`}
 function coachTick(){let changed=false;
@@ -1044,7 +1050,7 @@ function gradDone(){S.gradQ.shift();save();closeM();setTimeout(checkQueue,200)}
 function assignModal(id,from){
  const h=HF(id);
  openM(`<div class="newtop">${face(h)}<div><h2>Coach ${h.first}</h2><div style="font-weight:800;opacity:.75">Which class should she be in charge of?</div></div></div>
- <div class="place">${LEVELS.map(l=>{const cs=coachesOf(l.id),mine=h.coach===l.id,full=!mine&&cs.length>=MAXC,n=S.girls.filter(g=>g.lvl===l.id).length;
+ <div class="place">${LEVELS.map(l=>{const cs=coachesOf(l.id),mine=h.coach===l.id,full=!mine&&cs.length>=MAXC,n=S.girls.filter(g=>inCls(g,l.id)).length;
   return`<button ${full?'class="lock"':''} onclick="${full?'':`assign(${id},'${l.id}','${from}')`}"><span style="font-size:24px">${l.em}</span>${l.name}<span class="a">${mine?'✓ Her class now':full?'Full: '+cs.map(c=>c.first).join(' & '):cs.length?'With Coach '+cs[0].first:n+' gymnasts'}</span></button>`}).join('')}</div>
  <div class="row" style="margin-top:12px"><button class="btn ghost" onclick="${from==='grad'?'showGrad()':'closeM()'}">← Back</button></div>`)}
 function assign(id,lvl,from){const h=HF(id),l=LV[lvl];if(h.coach!==lvl&&coachesOf(lvl).length>=MAXC)return;
@@ -1088,14 +1094,14 @@ function quitNo(){const g=G(S.quitQ.shift());if(g){delete g.why;toast(`💪 ${g.
 
 /* ---- choose who practices ---- */
 let PICK=null;
-function pickGirls(lvl,skid){const gs=S.girls.filter(g=>g.lvl===lvl);if(!gs.length)return;PICK={lvl,skid,sel:new Set(gs.map(g=>g.id))};drawPick()}
-function drawPick(){const sk=SK[PICK.skid],gs=S.girls.filter(g=>g.lvl===PICK.lvl);
+function pickGirls(lvl,skid){const gs=S.girls.filter(g=>inCls(g,lvl));if(!gs.length)return;PICK={lvl,skid,sel:new Set(gs.map(g=>g.id))};drawPick()}
+function drawPick(){const sk=SK[PICK.skid],gs=S.girls.filter(g=>inCls(g,PICK.lvl));
  openM(`<h2 style="font-weight:900">${EV(sk.ev).e} ${sk.n}</h2><div style="font-weight:800;opacity:.7;margin-bottom:8px">Who should practice? Tap to choose.</div>
- <div class="row" style="justify-content:flex-start;margin-bottom:10px"><button class="btn ghost small" onclick="PICK.sel=new Set(S.girls.filter(g=>g.lvl===PICK.lvl).map(g=>g.id));drawPick()">Select all</button><button class="btn ghost small" onclick="PICK.sel.clear();drawPick()">Clear</button>${(()=>{const ev=SK[PICK.skid].ev,n=gs.filter(g=>!hadLesson(g,ev)).length;return n?`<button class="btn small" onclick="PICK.sel=new Set(S.girls.filter(g=>g.lvl===PICK.lvl&&!hadLesson(g,'${ev}')).map(g=>g.id));drawPick()">🔔 Only girls who need a ${EV(ev).n} lesson (${n})</button>`:''})()}</div>
+ <div class="row" style="justify-content:flex-start;margin-bottom:10px"><button class="btn ghost small" onclick="PICK.sel=new Set(S.girls.filter(g=>inCls(g,PICK.lvl)).map(g=>g.id));drawPick()">Select all</button><button class="btn ghost small" onclick="PICK.sel.clear();drawPick()">Clear</button>${(()=>{const ev=SK[PICK.skid].ev,n=gs.filter(g=>!hadLesson(g,ev)).length;return n?`<button class="btn small" onclick="PICK.sel=new Set(S.girls.filter(g=>inCls(g,PICK.lvl)&&!hadLesson(g,'${ev}')).map(g=>g.id));drawPick()">🔔 Only girls who need a ${EV(ev).n} lesson (${n})</button>`:''})()}</div>
  <div class="roster">${gs.map(g=>{const p=g.sk[sk.id],on=PICK.sel.has(g.id);const st=p&&p.done?'🏅 Mastered':p?`${Math.round(p.p/p.need*100)}% learned`:'Not started';
   return`<button class="gcard pk ${on?'on':''}" onclick="PICK.sel.has(${g.id})?PICK.sel.delete(${g.id}):PICK.sel.add(${g.id});drawPick()">${on?'<span class="ready" style="background:#18b26b;color:#fff">✓</span>':''}${face(g)}<div class="nm">${g.first}${dreamStar(g)}</div><div class="meta">Age ${g.age} · ${st}</div>${hadLesson(g,sk.ev)?'':`<div class="need">🔔 needs ${EV(sk.ev).n}</div>`}</button>`}).join('')}</div>
  <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeM()">Cancel</button><button class="btn pink" ${PICK.sel.size?'':'disabled'} onclick="const o=PICK;closeM();startPractice(o.lvl,o.skid,[...o.sel])">${PICK.sel.size===1?'Coach one-on-one':'Coach '+PICK.sel.size+' gymnasts'} →</button></div>`)}
-function soloModal(id){const g=G(id),l=LV[g.lvl],set=SETS[l.set].slice();
+function soloModal(id){const g=G(id),l=LV[g.lvl],set=SETS[l.set].slice();if(g.tumb)for(const s of SETS.tumbling)if(!set.includes(s))set.push(s);
  if(l.team||l.meet){const R=routineOf(l.id);for(const e of RT_EVENTS)for(const sid of R[e])if(!set.includes(SK[sid]))set.push(SK[sid])}
  openM(`<div class="newtop">${face(g).replace('<svg ','<svg style="width:70px" ')}<div><h2>One-on-one with ${g.first}</h2><div style="font-weight:800;opacity:.7">Pick a skill to work on</div></div></div>
  ${EVENTS.map(e=>{const ss=set.filter(s=>s.ev===e.id);if(!ss.length)return'';return`<div class="sect" style="margin:10px 0 2px">${e.e} ${e.n}</div>`+ss.map(s=>{const p=g.sk[s.id],lock=s.pre&&!(g.sk[s.pre]&&g.sk[s.pre].done);
@@ -1107,7 +1113,7 @@ function markLesson(g,ev){if(!g.les||g.les.s!==S.season)g.les={s:S.season,e:{}};
 const hadLesson=(g,ev)=>!!(g.les&&g.les.s===S.season&&g.les.e[ev]);
 const meetGroups=()=>LEVELS.filter(l=>(l.team||l.meet)&&S.girls.some(g=>g.lvl===l.id));
 function seasonGoals(){const need=[];let done=0,tot=0;
- for(const g of S.girls){const miss=RT_EVENTS.filter(e=>!hadLesson(g,e));tot+=4;done+=4-miss.length;if(miss.length)need.push({g,miss})}
+ for(const g of S.girls){const ev=gEv(g),miss=ev.filter(e=>!hadLesson(g,e));tot+=ev.length;done+=ev.length-miss.length;if(miss.length)need.push({g,miss})}
  const meets=meetGroups(),left=meets.filter(l=>S.meetDone[l.id]!==S.season);
  return{done,tot,need,meets,left,ok:S.girls.length>0&&!need.length&&!left.length}}
 function seasonChip(){const q=seasonGoals();return`🎂 Season ${S.season}: ${q.done}/${q.tot} lessons · ${q.meets.length-q.left.length}/${q.meets.length} meets`}
@@ -1138,6 +1144,17 @@ function checkDreams(){if(!S)return;const got=[];
  for(const g of S.girls){if(g.dreamDone)continue;const r=DREAM_RULES[g.dream];if(r&&r.ok(g)){g.dreamDone=S.season;S.pts+=75;got.push(g)}}
  if(got.length){saveLocal();setTimeout(()=>{got.forEach((g,i)=>setTimeout(()=>{toast(`⭐ ${g.first} achieved her dream: to ${g.dream}! +75 ⭐`,3500)},i*1800));confetti()},400)}}
 function dreamCount(){const n=S.girls.filter(g=>g.dreamDone).length;return`⭐ Dreams achieved: ${n}/${S.girls.length}`}
+
+/* ---- tumbling add-on class ---- */
+const tumbOK=g=>g.age>=5&&g.age<=12;
+function tumbJoin(id,on){const g=G(id);if(on&&!tumbOK(g))return;g.tumb=on?1:0;save();toast(on?`🌀 ${g.first} joined Flip Factory Tumbling! She stays in ${LV[g.lvl].name} too.`:`${g.first} left tumbling. She keeps every skill she learned.`);
+ if($m.classList.contains('on'))girlModal(id);render()}
+let TADD=null;
+function tumbAddModal(){TADD=TADD||new Set();const el=S.girls.filter(g=>!g.tumb&&tumbOK(g)).sort((a,b)=>a.age-b.age);
+ openM(`<h2 style="font-weight:900">🌀 Add girls to tumbling</h2><div style="font-weight:800;opacity:.7;margin-bottom:8px">Girls ages 5–12 from any class. They stay in their own class too, and every floor skill they learn counts there.</div>
+ ${el.length?`<div class="roster">${el.map(g=>{const on=TADD.has(g.id);return`<button class="gcard pk ${on?'on':''}" onclick="TADD.has(${g.id})?TADD.delete(${g.id}):TADD.add(${g.id});tumbAddModal()">${on?'<span class="ready" style="background:#18b26b;color:#fff">✓</span>':''}${face(g)}<div class="nm">${g.first}${dreamStar(g)}</div><div class="meta">Age ${g.age} · ${LV[g.lvl].em} ${LV[g.lvl].name}</div></button>`}).join('')}</div>`:'<div class="hint">Every girl ages 5–12 is already in tumbling.</div>'}
+ <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="TADD=null;closeM()">Cancel</button>${el.length?`<button class="btn ghost small" onclick="TADD=new Set(S.girls.filter(g=>!g.tumb&&tumbOK(g)).map(g=>g.id));tumbAddModal()">Select all</button><button class="btn pink" ${TADD.size?'':'disabled'} onclick="tumbAddGo()">Add ${TADD.size} to tumbling →</button>`:''}</div>`)}
+function tumbAddGo(){for(const id of TADD){const g=G(id);if(g&&tumbOK(g))g.tumb=1}toast(`🌀 ${TADD.size} girl${TADD.size===1?'':'s'} joined Flip Factory Tumbling!`);TADD=null;save();closeM();render()}
 
 /* ---- time: arrivals & seasons ---- */
 function newSeason(){
@@ -1290,7 +1307,7 @@ syncHook=()=>Sync.soon();
  Sync.paint();Sync.run();
 })();
 
-const APP_VERSION='1798249375';
+const APP_VERSION='1798249778';
 /* ===== Auto-update: load the newest version even if the phone saved an old copy ===== */
 (function(){
  async function check(){
