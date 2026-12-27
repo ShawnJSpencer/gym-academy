@@ -191,7 +191,7 @@ function load(n){try{const t=localStorage.getItem(KEY(n));return t?JSON.parse(t)
 let syncHook=null;
 function saveLocal(){if(!COACH||!S)return;try{localStorage.setItem(KEY(COACH),JSON.stringify(S))}catch(e){}}
 function save(){if(!COACH||!S)return;if(typeof autoAddon==='function')autoAddon();if(typeof checkDreams==='function')checkDreams();S.u=Date.now();saveLocal();if(syncHook)syncHook()}
-function newSave(){const s={v:1,girls:[],queue:[],used:[],nid:1,play:0,nextArr:1200,nextSea:1800,pts:0,season:1,hof:[],st:{ok:0,no:0,mast:0}};S=s;for(let i=0;i<20;i++){const[a,b]=[[3,4],[5,6],[7,10],[11,12]][i%4];s.queue.push(makeGirl(a+rnd(b-a+1)))}s.queue=shuffle(s.queue);return s}
+function newSave(){const s={v:1,halveAsked:1,girls:[],queue:[],used:[],nid:1,play:0,nextArr:1200,nextSea:1800,pts:0,season:1,hof:[],st:{ok:0,no:0,mast:0}};S=s;for(let i=0;i<20;i++){const[a,b]=[[3,4],[5,6],[7,10],[11,12]][i%4];s.queue.push(makeGirl(a+rnd(b-a+1)))}s.queue=shuffle(s.queue);return s}
 
 function makeGirl(age){
  const used=new Set(S.used);let pool=FIRST.filter(n=>!used.has(n));let first;
@@ -766,6 +766,7 @@ function promote(id){const g=G(id),r=readyInfo(g);if(!r||!r.ok)return;g.lvl=r.lv
 /* ---- placement ---- */
 let QTOTAL=0;
 function checkQueue(){const busy=$m.classList.contains('on')||SCREEN==='practice'||SCREEN==='meet';
+ if(!S.halveAsked){if(S.girls.length<8){S.halveAsked=1}else{if(!busy)showHalve();return}}
  if(S.gradQ&&S.gradQ.length){if(!busy)showGrad();return}
  if(S.quitQ&&S.quitQ.length){S.quitQ=S.quitQ.filter(id=>G(id)&&QUIT_LVLS.includes(G(id).lvl));if(S.quitQ.length){if(!busy)showQuit();return}}
  if(!S.queue.length){QTOTAL=0;return}if($m.classList.contains('on'))return;if(!QTOTAL)QTOTAL=S.queue.length;showNew()}
@@ -1170,6 +1171,16 @@ function xAddGo(){const l=LV[TADD.lvl];for(const id of TADD.sel){const g=G(id);i
  toast(`${l.em} ${TADD.sel.size} girl${TADD.sel.size===1?'':'s'} joined ${l.name}!`);TADD=null;save();closeM();render()}
 const xIcons=g=>ADDONS().filter(l=>inX(g,l.ev)).map(l=>l.em).join('');
 
+/* ---- one-time: make the gym smaller ---- */
+function halfPlan(){const out=[];for(const l of LEVELS.filter(l=>!l.addon)){const gs=shuffle(S.girls.filter(g=>g.lvl===l.id));out.push(...gs.slice(0,Math.floor(gs.length/2)))}return out}
+function showHalve(){const n=S.girls.length,go=Math.floor(n/2);
+ openM(`<div style="text-align:center;font-size:44px">🧹</div><h2 style="font-weight:900;text-align:center">Make your gym smaller?</h2>
+ <div class="msg">You have <b>${n}</b> gymnasts. About half of them can move on, picked at random from every class and team, so each class keeps about half its girls.</div>
+ <div class="hint">Coaches, graduates, points and medals all stay. ${S.queue.length?'Half of the girls waiting at the front desk will go too. ':''}This can't be undone.</div>
+ <div class="row" style="margin-top:14px"><button class="btn pink" onclick="halveGo()">Yes, make it smaller</button><button class="btn ghost" onclick="S.halveAsked=1;save();closeM();setTimeout(checkQueue,200)">No, keep everyone</button></div>`)}
+function halveGo(){const gone=new Set(halfPlan().map(g=>g.id));S.girls=S.girls.filter(g=>!gone.has(g.id));S.quitQ=(S.quitQ||[]).filter(id=>!gone.has(id));
+ S.queue=shuffle(S.queue).slice(0,Math.ceil(S.queue.length/2));QTOTAL=0;S.halveAsked=1;save();closeM();toast(`🧹 ${gone.size} gymnasts moved on. You now have ${S.girls.length}.`,4000);render();setTimeout(checkQueue,300)}
+
 /* ---- time: arrivals & seasons ---- */
 function newSeason(){
  S.season++;const grads=[],moved=[];
@@ -1321,7 +1332,7 @@ syncHook=()=>Sync.soon();
  Sync.paint();Sync.run();
 })();
 
-const APP_VERSION='1798311946';
+const APP_VERSION='1798336732';
 /* ===== Auto-update: load the newest version even if the phone saved an old copy ===== */
 (function(){
  async function check(){
