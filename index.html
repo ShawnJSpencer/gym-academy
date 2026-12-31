@@ -191,7 +191,8 @@ function load(n){try{const t=localStorage.getItem(KEY(n));return t?JSON.parse(t)
 let syncHook=null;
 function saveLocal(){if(!COACH||!S)return;try{localStorage.setItem(KEY(COACH),JSON.stringify(S))}catch(e){}}
 function save(){if(!COACH||!S)return;if(typeof autoAddon==='function')autoAddon();if(typeof checkDreams==='function')checkDreams();S.u=Date.now();saveLocal();if(syncHook)syncHook()}
-function newSave(){const s={v:1,halveAsked:1,girls:[],queue:[],used:[],nid:1,play:0,nextArr:1200,nextSea:1800,pts:0,season:1,hof:[],st:{ok:0,no:0,mast:0}};S=s;for(let i=0;i<20;i++){const[a,b]=[[3,4],[5,6],[7,10],[11,12]][i%4];s.queue.push(makeGirl(a+rnd(b-a+1)))}s.queue=shuffle(s.queue);return s}
+const ARRIVE=1800; // seconds of play between new sign-ups (30 minutes)
+function newSave(){const s={v:1,halveAsked:1,girls:[],queue:[],used:[],nid:1,play:0,nextArr:ARRIVE,nextSea:1800,pts:0,season:1,hof:[],st:{ok:0,no:0,mast:0}};S=s;for(let i=0;i<20;i++){const[a,b]=[[3,4],[5,6],[7,10],[11,12]][i%4];s.queue.push(makeGirl(a+rnd(b-a+1)))}s.queue=shuffle(s.queue);return s}
 
 function makeGirl(age){
  const used=new Set(S.used);let pool=FIRST.filter(n=>!used.has(n));let first;
@@ -699,7 +700,7 @@ function pickCoach(n){COACH=n;S=load(n)||newSave();migrate();save();go('home');c
 function rHome(){
  const pend=S.queue.length;
  $app.innerHTML=`<div class="top"><div class="title"><h1>Spencer Gymnastics Academy</h1><div class="sub">Coach ${COACH} · ${title()} · Season ${S.season}</div></div>
- <button class="btn ghost small" onclick="go('roster')">👧 All Gymnasts</button><button class="btn ghost small" onclick="go('staff')">🧢 Coaches</button><button class="btn ghost small" onclick="go('hof')">🏆 Hall of Fame</button><button class="btn ghost small" onclick="go('who')">🔄 Switch Coach</button></div>
+ <button class="btn ghost small" onclick="go('roster')">👧 All Gymnasts</button><button class="btn ghost small" onclick="go('staff')">🧢 Coaches</button><button class="btn ghost small" onclick="go('hof')">🏆 Hall of Fame</button><button class="btn ghost small" onclick="go('who')">👥 Switch Coach</button><button class="btn ghost small" onclick="restartModal()">🔄 Restart gym</button></div>
  <div class="stats"><span class="chip">⭐ ${S.pts} pts</span><button class="chip" onclick="toggleFav()" style="border:2px solid ${favOn()?'#ffd84d':'transparent'}">💖 Favorite-event boost: ${favOn()?'ON':'OFF'}</button><span class="chip">👧 ${S.girls.length} gymnasts</span><span class="chip">${dreamCount()}</span><span class="chip">🏅 ${S.st.mast} skills mastered</span>
  <span class="chip">🆕 New gymnasts in <span id="tArr">${mmss(S.nextArr-S.play)}</span></span><button class="chip" id="tSea" onclick="seasonModal()">${seasonChip()}</button></div>
  ${pend?`<div class="banner">🛎️ ${pend} new gymnast${pend>1?'s are':' is'} waiting at the front desk! <button class="btn small pink" onclick="checkQueue()">Meet them</button></div>`:''}
@@ -707,7 +708,7 @@ function rHome(){
  <div class="sect">Classes</div><div class="grid">${LEVELS.filter(l=>!l.team&&!l.addon).map(lvlCard).join('')}</div>
  <div class="sect">🌟 Event classes — ages 5–12, on top of their own class</div><div class="grid">${ADDONS().map(lvlCard).join('')}</div>
  <div class="sect">💎 Competition Teams — earned by moving up</div><div class="grid">${LEVELS.filter(l=>l.team).map(lvlCard).join('')}</div>
- <div class="hint">Gymnasts move up after mastering ${PROMOTE_NEED} of their level's skills. A few new girls sign up every 20 minutes of coaching. A new season starts (and everyone has a birthday) once every gymnast has had a lesson on each of her events and every team has done its meet. Tap the 🎂 Season button to see what's left.</div>`;
+ <div class="hint">Gymnasts move up after mastering ${PROMOTE_NEED} of their level's skills. A few new girls sign up every 30 minutes of coaching. A new season starts (and everyone has a birthday) once every gymnast has had a lesson on each of her events and every team has done its meet. Tap the 🎂 Season button to see what's left.</div>`;
 }
 function lvlCard(l){const gs=S.girls.filter(g=>inCls(g,l.id));const rd=gs.filter(g=>{const r=readyInfo(g);return r&&r.ok}).length;
  return`<button class="lvl" onclick="go('cls',{lvl:'${l.id}'})"><div class="stripe" style="background:${l.col}"></div><span class="cnt">${gs.length} 👧</span><div class="em">${l.em}</div><h3>${l.name}</h3>
@@ -1181,6 +1182,14 @@ function showHalve(){const n=S.girls.length,go=Math.floor(n/2);
 function halveGo(){const gone=new Set(halfPlan().map(g=>g.id));S.girls=S.girls.filter(g=>!gone.has(g.id));S.quitQ=(S.quitQ||[]).filter(id=>!gone.has(id));
  S.queue=shuffle(S.queue).slice(0,Math.ceil(S.queue.length/2));QTOTAL=0;S.halveAsked=1;save();closeM();toast(`🧹 ${gone.size} gymnasts moved on. You now have ${S.girls.length}.`,4000);render();setTimeout(checkQueue,300)}
 
+/* ---- restart gym ---- */
+function restartModal(){const n=S.girls.length,c=S.hof.filter(h=>h.coach).length;
+ openM(`<div style="text-align:center;font-size:44px">🔄</div><h2 style="font-weight:900;text-align:center">Restart Coach ${COACH}'s gym?</h2>
+ <div class="msg">This starts a brand-new gym with 20 new gymnasts, back at Season 1.</div>
+ <div class="hint">Everything in this gym will be erased: ${n} gymnast${n===1?'':'s'}, ${c} assistant coach${c===1?'':'es'}, the Hall of Fame, routines, medals and ${S.pts} points. The other coaches' gyms are not changed. This can't be undone.</div>
+ <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeM()">Keep my gym</button><button class="btn pink" onclick="restartGo()">Yes, restart my gym</button></div>`)}
+function restartGo(){const keep=S.favBoost;newSave();migrate();if(keep===false)S.favBoost=false;QTOTAL=0;PR=null;MT=null;save();closeM();toast(`🔄 Coach ${COACH} has a brand-new gym! Meet your first gymnasts.`,3500);go('home');setTimeout(checkQueue,400)}
+
 /* ---- time: arrivals & seasons ---- */
 function newSeason(){
  S.season++;const grads=[],moved=[];
@@ -1193,7 +1202,7 @@ function newSeason(){
 }
 setInterval(()=>{
  if(!S||!COACH||document.visibilityState!=='visible')return;S.play++;
- if(S.play>=S.nextArr){S.nextArr+=1200;const arr=newArrivals(),n=arr.length;S.queue.push(...arr);save();toast(`🛎️ ${n} new gymnasts just signed up!`);
+ if(S.play>=S.nextArr){S.nextArr+=ARRIVE;const arr=newArrivals(),n=arr.length;S.queue.push(...arr);save();toast(`🛎️ ${n} new gymnasts just signed up!`);
   if(SCREEN!=='practice')checkQueue();else if(SCREEN==='practice'&&PR&&PR.i>=PR.ids.length)checkQueue();}
  trySeasonEnd();
  coachTick();
@@ -1332,7 +1341,7 @@ syncHook=()=>Sync.soon();
  Sync.paint();Sync.run();
 })();
 
-const APP_VERSION='1798336732';
+const APP_VERSION='1798756695';
 /* ===== Auto-update: load the newest version even if the phone saved an old copy ===== */
 (function(){
  async function check(){
