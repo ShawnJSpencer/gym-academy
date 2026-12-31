@@ -192,16 +192,17 @@ let syncHook=null;
 function saveLocal(){if(!COACH||!S)return;try{localStorage.setItem(KEY(COACH),JSON.stringify(S))}catch(e){}}
 function save(){if(!COACH||!S)return;if(typeof autoAddon==='function')autoAddon();if(typeof checkDreams==='function')checkDreams();S.u=Date.now();saveLocal();if(syncHook)syncHook()}
 const ARRIVE=1800; // seconds of play between new sign-ups (30 minutes)
-function newSave(){const s={v:1,halveAsked:1,girls:[],queue:[],used:[],nid:1,play:0,nextArr:ARRIVE,nextSea:1800,pts:0,season:1,hof:[],st:{ok:0,no:0,mast:0}};S=s;for(let i=0;i<20;i++){const[a,b]=[[3,4],[5,6],[7,10],[11,12]][i%4];s.queue.push(makeGirl(a+rnd(b-a+1)))}s.queue=shuffle(s.queue);return s}
+function newSave(){const s={v:1,halveAsked:1,dreamV:2,girls:[],queue:[],used:[],nid:1,play:0,nextArr:ARRIVE,nextSea:1800,pts:0,season:1,hof:[],st:{ok:0,no:0,mast:0}};S=s;for(let i=0;i<20;i++){const[a,b]=[[3,4],[5,6],[7,10],[11,12]][i%4];s.queue.push(makeGirl(a+rnd(b-a+1)))}s.queue=shuffle(s.queue);return s}
 
 function makeGirl(age){
  const used=new Set(S.used);let pool=FIRST.filter(n=>!used.has(n));let first;
  if(pool.length)first=pick(pool);else first=pick(FIRST);
  S.used.push(first);
  const h=pick(HAIR),e=pick(EYES),l=pick(LEOS);
- return{id:S.nid++,first,last:pick(LAST),age:age!=null?age:3+rnd(14),hair:h[0],hairC:h[1],style:pick(STYLES),eye:e[0],eyeC:e[1],
+ const o={id:S.nid++,first,last:pick(LAST),age:age!=null?age:3+rnd(14),hair:h[0],hairC:h[1],style:pick(STYLES),eye:e[0],eyeC:e[1],
   skin:pick(SKIN),leo:l[0],leoC:l[1],acc:pick(ACC),freck:Math.random()<.25,trait:pick(TRAITS),fav:pick(EVENTS).n,
-  animal:pick(ANIMALS),snack:pick(SNACKS),dream:pick(DREAMS),talent:Math.random(),lvl:null,sk:{},joined:S.season};
+  animal:pick(ANIMALS),snack:pick(SNACKS),dream:'',talent:Math.random(),lvl:null,sk:{},joined:S.season};
+ setFavDream(o,ageTier(o.age));return o;
 }
 const G=id=>S.girls.find(g=>g.id===id);
 const fullName=g=>g.first+' '+g.last;
@@ -702,13 +703,13 @@ function rHome(){
  $app.innerHTML=`<div class="top"><div class="title"><h1>Spencer Gymnastics Academy</h1><div class="sub">Coach ${COACH} · ${title()} · Season ${S.season}</div></div>
  <button class="btn ghost small" onclick="go('roster')">👧 All Gymnasts</button><button class="btn ghost small" onclick="go('staff')">🧢 Coaches</button><button class="btn ghost small" onclick="go('hof')">🏆 Hall of Fame</button><button class="btn ghost small" onclick="go('who')">👥 Switch Coach</button><button class="btn ghost small" onclick="restartModal()">🔄 Restart gym</button></div>
  <div class="stats"><span class="chip">⭐ ${S.pts} pts</span><button class="chip" onclick="toggleFav()" style="border:2px solid ${favOn()?'#ffd84d':'transparent'}">💖 Favorite-event boost: ${favOn()?'ON':'OFF'}</button><span class="chip">👧 ${S.girls.length} gymnasts</span><span class="chip">${dreamCount()}</span><span class="chip">🏅 ${S.st.mast} skills mastered</span>
- <span class="chip">🆕 New gymnasts in <span id="tArr">${mmss(S.nextArr-S.play)}</span></span><button class="chip" id="tSea" onclick="seasonModal()">${seasonChip()}</button></div>
+ <button class="chip" id="tArr" onclick="toggleSignups()" style="border:2px solid ${S.closed?'#ef4466':'transparent'}">${arrText()}</button><button class="chip" id="tSea" onclick="seasonModal()">${seasonChip()}</button></div>
  ${pend?`<div class="banner">🛎️ ${pend} new gymnast${pend>1?'s are':' is'} waiting at the front desk! <button class="btn small pink" onclick="checkQueue()">Meet them</button></div>`:''}
  ${(()=>{const t=LEVELS.filter(l=>(l.team||l.meet)&&meetReady(l.id));return t.length?`<div class="banner">🏆 Meet season! ${t.map(l=>l.em+' '+l.name).join(', ')} can compete in the ${MEETS[(S.season-1)%MEETS.length]}.<button class="btn small pink" onclick="go('cls',{lvl:'${t[0].id}'})">Go</button></div>`:''})()}
  <div class="sect">Classes</div><div class="grid">${LEVELS.filter(l=>!l.team&&!l.addon).map(lvlCard).join('')}</div>
  <div class="sect">🌟 Event classes — ages 5–12, on top of their own class</div><div class="grid">${ADDONS().map(lvlCard).join('')}</div>
  <div class="sect">💎 Competition Teams — earned by moving up</div><div class="grid">${LEVELS.filter(l=>l.team).map(lvlCard).join('')}</div>
- <div class="hint">Gymnasts move up after mastering ${PROMOTE_NEED} of their level's skills. A few new girls sign up every 30 minutes of coaching. A new season starts (and everyone has a birthday) once every gymnast has had a lesson on each of her events and every team has done its meet. Tap the 🎂 Season button to see what's left.</div>`;
+ <div class="hint">Gymnasts move up after mastering ${PROMOTE_NEED} of their level's skills. A few new girls sign up every 30 minutes of coaching (tap the 🆕 button to close or open sign-ups). A new season starts (and everyone has a birthday) once every gymnast has had a lesson on each of her events and every team has done its meet. Tap the 🎂 Season button to see what's left.</div>`;
 }
 function lvlCard(l){const gs=S.girls.filter(g=>inCls(g,l.id));const rd=gs.filter(g=>{const r=readyInfo(g);return r&&r.ok}).length;
  return`<button class="lvl" onclick="go('cls',{lvl:'${l.id}'})"><div class="stripe" style="background:${l.col}"></div><span class="cnt">${gs.length} 👧</span><div class="em">${l.em}</div><h3>${l.name}</h3>
@@ -755,7 +756,7 @@ function girlModal(id){
  const g=G(id),l=LV[g.lvl],r=readyInfo(g),set=SETS[l.set];
  openM(`<div class="newtop">${face(g)}<div><h2>${fullName(g)}${dreamStar(g)}</h2><div style="font-weight:800;opacity:.7">${l.em} ${l.name}${xIcons(g)?' · '+ADDONS().filter(l=>inX(g,l.ev)).map(l=>l.em+' '+l.name).join(', '):''}</div>
  <div class="facts"><b>Age</b><span>${g.age}</span><b>Hair</b><span>${g.hair}, ${g.style}</span><b>Eyes</b><span>${g.eye}</span><b>Leotard</b><span>${g.leo}</span></div></div></div>
- <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}${favOn()?' 💖 learns 2× faster':''}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream} ${g.dreamDone?'<b style="color:var(--ok);opacity:1">⭐ Achieved!</b>':'<i style="opacity:.6">('+((DREAM_RULES[g.dream]||{}).how||'')+')</i>'}</span>${g.medals?`<b>Medals</b><span>🥇 ${g.medals.gold} &nbsp;🥈 ${g.medals.silver} &nbsp;🥉 ${g.medals.bronze}</span>`:''}</div>
+ <div class="facts" style="margin-top:10px"><b>Personality</b><span>${g.trait}</span><b>Favorite event</b><span>${g.fav}${favOn()?' 💖 learns 2× faster':''}</span><b>Loves</b><span>${g.animal} & ${g.snack}</span><b>Dream</b><span>To ${g.dream} ${g.dreamDone?'<b style="color:var(--ok);opacity:1">⭐ Achieved!</b>':'<i style="opacity:.6">('+((dreamRule(g)||{}).how||'')+')</i>'}</span>${g.medals?`<b>Medals</b><span>🥇 ${g.medals.gold} &nbsp;🥈 ${g.medals.silver} &nbsp;🥉 ${g.medals.bronze}</span>`:''}</div>
  <div class="sect">Skills · ${mastered(g)}/${set.length} mastered</div>
  ${set.map(s=>{const p=g.sk[s.id];const pc=p?(p.done?100:Math.round(p.p/p.need*100)):0;return`<div class="skl"><span style="width:170px">${p&&p.done?'🏅':EVENTS.find(e=>e.id===s.ev).e} ${s.n}${favOn()&&isFav(g,s.id)?' 💖':''}</span><div class="bar"><i style="width:${pc}%"></i></div>${p&&p.done?`<span style="width:62px;font-size:12px">✨ ${polish(g,s.id)}%</span>`:''}</div>`}).join('')}
  ${r?(r.ok?`<div class="banner" style="margin-top:12px">⬆️ ${g.first} is ready for ${r.lv.em} ${r.lv.name}!<button class="btn small" onclick="promote(${g.id})">Move up!</button></div>`:`<div class="hint" style="margin-top:12px">${g.first} has mastered enough skills, but ${r.lv.name} is for ages ${r.lv.min}+. She'll move up after her next birthday${g.age+1<r.lv.min?'s':''}.</div>`):(nextLevel(g)?`<div class="hint" style="margin-top:12px">Master ${PROMOTE_NEED} skills to move up to ${nextLevel(g).name}.</div>`:`<div class="hint" style="margin-top:12px">💎 Top of the academy!</div>`)}
@@ -874,7 +875,8 @@ const EV=id=>EVENTS.find(e=>e.id===id);
 const fmt=x=>x.toFixed(3),r025=x=>Math.round(x*40)/40;
 const RIVAL_GYMS=['Red Rock Tumblers','Wasatch Flyers','Timpanogos Twisters','Bonneville Elite','Canyon Kids Gym','Summit Stars Gymnastics','Desert Sky Gymnastics','Alpine Aerials','Salt Flats Flippers','Zion Gymnastics Club'];
 const MEETS=['Snowflake Invitational','Red Rock Classic','Arches Challenge','Golden Spike Invitational','Wasatch Winter Cup','Sundance Showcase','Bryce Canyon Classic','Great Salt Lake Open','Pioneer Cup','Timpanogos Twist & Shout'];
-function migrate(){for(const g of S.girls||[]){if(g.tumb){g.xtra=g.xtra||{};g.xtra.floor=1}delete g.tumb}
+function migrate(){if(S.dreamV!==2){for(const g of S.girls||[])if(!g.dreamDone)setFavDream(g,lvlTier(g));for(const g of S.queue||[])setFavDream(g,ageTier(g.age));S.dreamV=2}
+ for(const g of S.girls||[]){if(g.tumb){g.xtra=g.xtra||{};g.xtra.floor=1}delete g.tumb}
  S.queue=(S.queue||[]).filter(g=>g.age<13);
  S.gradQ=S.gradQ||[];S.quitQ=S.quitQ||[];for(const h of S.hof){if(h.id==null)h.id=S.nid++;if(h.coach===undefined)h.coach=null}
  for(const g of S.girls)for(const k in g.sk){const p=g.sk[k];if(p.need>MAXTRY)p.need=MAXTRY;if(!p.done&&p.p>=p.need){p.done=1;S.st.mast++}}
@@ -1149,7 +1151,7 @@ const DREAM_RULES={
 };
 const dreamStar=g=>g&&g.dreamDone?' ⭐':'';
 function checkDreams(){if(!S)return;const got=[];
- for(const g of S.girls){if(g.dreamDone)continue;const r=DREAM_RULES[g.dream];if(r&&r.ok(g)){g.dreamDone=S.season;S.pts+=75;got.push(g)}}
+ for(const g of S.girls){if(g.dreamDone)continue;const r=dreamRule(g);if(r&&r.ok(g)){g.dreamDone=S.season;S.pts+=75;got.push(g)}}
  if(got.length){saveLocal();setTimeout(()=>{got.forEach((g,i)=>setTimeout(()=>{toast(`⭐ ${g.first} achieved her dream: to ${g.dream}! +75 ⭐`,3500)},i*1800));confetti()},400)}}
 function dreamCount(){const n=S.girls.filter(g=>g.dreamDone).length;return`⭐ Dreams achieved: ${n}/${S.girls.length}`}
 
@@ -1190,6 +1192,19 @@ function restartModal(){const n=S.girls.length,c=S.hof.filter(h=>h.coach).length
  <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeM()">Keep my gym</button><button class="btn pink" onclick="restartGo()">Yes, restart my gym</button></div>`)}
 function restartGo(){const keep=S.favBoost;newSave();migrate();if(keep===false)S.favBoost=false;QTOTAL=0;PR=null;MT=null;save();closeM();toast(`🔄 Coach ${COACH} has a brand-new gym! Meet your first gymnasts.`,3500);go('home');setTimeout(checkQueue,400)}
 
+/* ---- favorite-event goals ---- */
+const TIERS=['mini','kinder','sparkle','rockets','amethyst','sapphire','ruby','diamond'];
+const ageTier=a=>a<=4?0:a<=6?1:2;
+const lvlTier=g=>Math.max(0,TIERS.indexOf(LV[g.lvl]?LV[g.lvl].set:'mini'));
+function setFavDream(g,base){const ev=(EVENTS.find(e=>e.n===g.fav)||EVENTS[0]).id;
+ let t=Math.min(7,base+1+rnd(2)),c=[];while(t>=0&&!c.length){c=Object.values(SK).filter(s=>s.ev===ev&&TIERS.indexOf(s.set)===t&&!(g.sk[s.id]&&g.sk[s.id].done));t--}
+ if(!c.length)c=Object.values(SK).filter(s=>s.ev===ev);const s=pick(c),evn=EV(ev).n;
+ g.dreamSk=s.id;g.dream=`master the ${s.n}${s.n.toLowerCase().includes(evn.toLowerCase())?'':' on '+evn.toLowerCase()}`}
+const dreamRule=g=>g.dreamSk?{how:`a ${SETNAME[SK[g.dreamSk].set]} skill · practice it in ${addonFor(SK[g.dreamSk].ev).em} ${addonFor(SK[g.dreamSk].ev).name}`,ok:x=>mastd(x,[x.dreamSk])}:DREAM_RULES[g.dream];
+/* ---- sign-ups open / closed ---- */
+function toggleSignups(){S.closed=!S.closed;save();toast(S.closed?'🚫 Sign-ups closed. No new gymnasts will join until you open them again.':'🆕 Sign-ups are open again!');render()}
+const arrText=()=>S.closed?'🚫 Sign-ups closed · tap to open':`🆕 New gymnasts in ${mmss(S.nextArr-S.play)} · tap to close`;
+
 /* ---- time: arrivals & seasons ---- */
 function newSeason(){
  S.season++;const grads=[],moved=[];
@@ -1202,11 +1217,12 @@ function newSeason(){
 }
 setInterval(()=>{
  if(!S||!COACH||document.visibilityState!=='visible')return;S.play++;
+ if(S.closed)S.nextArr++;
  if(S.play>=S.nextArr){S.nextArr+=ARRIVE;const arr=newArrivals(),n=arr.length;S.queue.push(...arr);save();toast(`🛎️ ${n} new gymnasts just signed up!`);
   if(SCREEN!=='practice')checkQueue();else if(SCREEN==='practice'&&PR&&PR.i>=PR.ids.length)checkQueue();}
  trySeasonEnd();
  coachTick();
- const a=document.getElementById('tArr'),b=document.getElementById('tSea');if(a)a.textContent=mmss(S.nextArr-S.play);if(b)b.textContent=seasonChip();
+ const a=document.getElementById('tArr'),b=document.getElementById('tSea');if(a)a.textContent=arrText();if(b)b.textContent=seasonChip();
  if(S.play%10===0)saveLocal();
 },1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveLocal()});
@@ -1341,7 +1357,7 @@ syncHook=()=>Sync.soon();
  Sync.paint();Sync.run();
 })();
 
-const APP_VERSION='1798756695';
+const APP_VERSION='1798760824';
 /* ===== Auto-update: load the newest version even if the phone saved an old copy ===== */
 (function(){
  async function check(){
